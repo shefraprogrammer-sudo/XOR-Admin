@@ -579,7 +579,12 @@ function listenTopupRequests() {
 // ------------------------------------------------------------
 document.getElementById("user-search-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const term = document.getElementById("user-search-input").value.trim();
+  // Strip invisible bidi/zero-width characters that can sneak in when
+  // copy-pasting an ID from an RTL page (LRM/RLM/ZWSP/embedding marks),
+  // which would otherwise make an exact-match UID lookup silently miss.
+  const term = document.getElementById("user-search-input").value
+    .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, "")
+    .trim();
   const resultBox = document.getElementById("user-search-result");
   resultBox.innerHTML = `<p class="muted">جارِ البحث...</p>`;
   if (!term) { resultBox.innerHTML = ""; return; }
@@ -600,7 +605,9 @@ document.getElementById("user-search-form").addEventListener("submit", async (e)
     if (!userDoc) { resultBox.innerHTML = `<p class="muted">لم يتم العثور على مستخدم مطابق</p>`; return; }
     renderUserResult(userDoc, resultBox);
   } catch (err) {
-    resultBox.innerHTML = `<p style="color:var(--red)">خطأ أثناء البحث</p>`;
+    // Surface the real Firestore error (e.g. "permission-denied") instead
+    // of a generic message, so a rules problem is obvious immediately.
+    resultBox.innerHTML = `<p style="color:var(--red)">خطأ أثناء البحث: ${err.code || err.message || "غير معروف"}</p>`;
   }
 });
 
@@ -658,7 +665,7 @@ function renderUserResult(u, box) {
       document.getElementById("target-points").textContent = newBalance;
       toast(`تمت إضافة ${amount} نقطة بنجاح — الرصيد الجديد: ${newBalance}`, "success");
     } catch (err) {
-      toast(err.message || "تعذرت إضافة النقاط", "error");
+      toast((err.code ? `${err.code}: ` : "") + (err.message || "تعذرت إضافة النقاط"), "error");
     } finally {
       btn.disabled = false;
     }
@@ -732,7 +739,7 @@ async function updateOrderStatus(orderId, newStatus, btn) {
     });
     toast("تم تحديث حالة الطلب", "success");
   } catch (err) {
-    toast(err.message || "تعذر التحديث", "error");
+    toast((err.code ? `${err.code}: ` : "") + (err.message || "تعذر التحديث"), "error");
   } finally {
     if (btn) btn.disabled = false;
   }
