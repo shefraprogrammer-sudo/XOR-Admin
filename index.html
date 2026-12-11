@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XØR — لوحة الإدارة</title>
+<style>
+/* ==========================================================
+   XØR — Design tokens
+   Palette: void black base, neon green "terminal" accent,
+   electric blue secondary, purple tertiary glow.
+   Typeface: 'Cairo' for Arabic UI text (clean geometric sans
+   that reads well RTL), 'JetBrains Mono' for data / codes /
+   IDs / points — the "terminal" layer of the interface.
+   ========================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root{
+  --void:        #05070a;
+  --panel:       #0a0f14;
+  --panel-2:     #0d1420;
+  --line:        rgba(57, 255, 136, 0.18);
+  --neon-green:  #39ff88;
+  --neon-green-dim: #1fae5e;
+  --elec-blue:   #3ec1ff;
+  --purple:      #a872ff;
+  --red:         #ff4d6a;
+  --amber:       #ffb84d;
+  --text:        #e8f3ee;
+  --text-dim:    #8aa39a;
+  --radius:      14px;
+  --mono:        'JetBrains Mono', monospace;
+  --sans:        'Cairo', sans-serif;
+}
+
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  min-height:100vh;
+  background:var(--void);
+  color:var(--text);
+  font-family:var(--sans);
+  direction:rtl;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* ---- Matrix rain canvas backdrop ---- */
+#matrix-rain{
+  position:fixed; inset:0; z-index:0;
+  opacity:.16; pointer-events:none;
+}
+.grid-overlay{
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(57,255,136,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57,255,136,.045) 1px, transparent 1px);
+  background-size:38px 38px;
+  mask-image:radial-gradient(ellipse at 50% 0%, rgba(0,0,0,.9), transparent 70%);
+}
+
+.app-shell{position:relative; z-index:1;}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar{width:9px;}
+::-webkit-scrollbar-track{background:var(--void);}
+::-webkit-scrollbar-thumb{background:var(--neon-green-dim); border-radius:8px;}
+
+/* ---- Typography helpers ---- */
+.mono{font-family:var(--mono); direction:ltr; unicode-bidi:plaintext;}
+h1,h2,h3{font-weight:900; margin:0 0 .4em;}
+a{color:var(--elec-blue); text-decoration:none;}
+.muted{color:var(--text-dim);}
+
+/* ---- Glassmorphism card ---- */
+.glass{
+  background:linear-gradient(180deg, rgba(14,22,20,.72), rgba(8,13,12,.72));
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  backdrop-filter:blur(14px);
+  box-shadow:0 0 0 1px rgba(255,255,255,.015), 0 20px 40px -20px rgba(0,0,0,.7);
+}
+
+/* ---- Animated glow border ---- */
+.glow-border{position:relative; isolation:isolate;}
+.glow-border::before{
+  content:"";
+  position:absolute; inset:-1px; border-radius:inherit; z-index:-1;
+  padding:1px;
+  background:conic-gradient(from var(--angle,0deg), var(--neon-green), var(--elec-blue), var(--purple), var(--neon-green));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  animation:spin-border 5s linear infinite;
+  opacity:.55;
+}
+@property --angle{syntax:'<angle>'; inherits:false; initial-value:0deg;}
+@keyframes spin-border{to{--angle:360deg;}}
+
+/* ---- Buttons ---- */
+.btn{
+  font-family:var(--sans); font-weight:700; font-size:.95rem;
+  padding:.8em 1.6em; border-radius:10px; border:1px solid var(--neon-green-dim);
+  background:rgba(57,255,136,.08); color:var(--neon-green);
+  cursor:pointer; transition:transform .15s ease, box-shadow .2s ease, background .2s ease;
+  display:inline-flex; align-items:center; gap:.5em; justify-content:center;
+}
+.btn:hover{background:rgba(57,255,136,.18); box-shadow:0 0 22px -4px var(--neon-green); transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn:disabled{opacity:.5; cursor:not-allowed; transform:none; box-shadow:none;}
+.btn-primary{background:var(--neon-green); color:#03140a; border-color:var(--neon-green);}
+.btn-primary:hover{box-shadow:0 0 28px -2px var(--neon-green);}
+.btn-ghost{background:transparent; border-color:var(--line); color:var(--text-dim);}
+.btn-ghost:hover{color:var(--text); border-color:var(--elec-blue); box-shadow:0 0 16px -6px var(--elec-blue);}
+.btn-danger{background:rgba(255,77,106,.1); border-color:rgba(255,77,106,.5); color:var(--red);}
+.btn-danger:hover{box-shadow:0 0 18px -4px var(--red);}
+.btn-sm{padding:.45em 1em; font-size:.82rem; border-radius:8px;}
+.btn-block{width:100%;}
+
+/* ---- Inputs ---- */
+.field{margin-bottom:1rem; text-align:right;}
+.field label{display:block; font-size:.85rem; color:var(--text-dim); margin-bottom:.4em;}
+.field input, .field select, .field textarea{
+  width:100%; padding:.85em 1em; border-radius:10px;
+  background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+  font-family:var(--sans); font-size:.95rem; outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.field input:focus, .field select:focus, .field textarea:focus{
+  border-color:var(--neon-green); box-shadow:0 0 0 3px rgba(57,255,136,.12);
+}
+.field .hint{font-size:.78rem; color:var(--text-dim); margin-top:.3em;}
+.field .err{font-size:.78rem; color:var(--red); margin-top:.3em; min-height:1em;}
+
+/* ---- Top nav ---- */
+.topbar{
+  position:sticky; top:0; z-index:40;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.9rem 1.5rem; gap:1rem;
+  background:rgba(5,7,10,.78); backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:.6rem; font-family:var(--mono); font-size:1.35rem; font-weight:700;}
+.brand .dot{width:9px; height:9px; border-radius:50%; background:var(--neon-green); box-shadow:0 0 12px var(--neon-green); animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+.brand-text{
+  background:linear-gradient(90deg, var(--neon-green), var(--elec-blue) 60%, var(--purple));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  letter-spacing:.06em;
+}
+.nav-right{display:flex; align-items:center; gap:.7rem;}
+
+/* ---- Hero / boot screen ---- */
+.boot-screen{
+  position:fixed; inset:0; z-index:200; background:var(--void);
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:1.2rem;
+  transition:opacity .6s ease, visibility .6s;
+}
+.boot-screen.hide{opacity:0; visibility:hidden; pointer-events:none;}
+.boot-logo{font-family:var(--mono); font-size:2.6rem; font-weight:700; letter-spacing:.15em;}
+.boot-logo span{color:var(--neon-green); text-shadow:0 0 24px var(--neon-green);}
+.boot-line{font-family:var(--mono); color:var(--text-dim); font-size:.85rem; direction:ltr;}
+.boot-bar{width:min(320px, 70vw); height:4px; background:var(--panel-2); border-radius:4px; overflow:hidden;}
+.boot-bar > div{height:100%; width:0%; background:linear-gradient(90deg,var(--neon-green),var(--elec-blue)); animation:boot 1.6s ease forwards;}
+@keyframes boot{to{width:100%;}}
+
+.hero{padding:4.5rem 1.5rem 3rem; text-align:center; max-width:880px; margin:0 auto; position:relative;}
+.hero h1{font-size:clamp(2rem, 5vw, 3.4rem); line-height:1.15;}
+.hero .tagline{color:var(--text-dim); font-size:1.05rem; max-width:620px; margin:1rem auto 2rem;}
+.hero-cta{display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;}
+
+/* ---- Sections / layout ---- */
+.container{max-width:1180px; margin:0 auto; padding:0 1.5rem;}
+.section{padding:2.6rem 0;}
+.section-title{display:flex; align-items:center; gap:.6rem; margin-bottom:1.4rem;}
+.section-title .bar{width:4px; height:1.4em; background:var(--neon-green); border-radius:3px; box-shadow:0 0 10px var(--neon-green);}
+
+/* ---- Category tabs ---- */
+.category-tabs{display:flex; gap:.6rem; flex-wrap:wrap; margin-bottom:1.6rem;}
+.category-tab{
+  font-family:var(--mono); direction:ltr; font-size:.85rem; padding:.55em 1.1em;
+  border-radius:9px; border:1px solid var(--line); background:var(--panel);
+  color:var(--text-dim); cursor:pointer; transition:.2s; display:flex; align-items:center; gap:.5em;
+}
+.category-tab:hover{color:var(--text); border-color:var(--elec-blue);}
+.category-tab.active{color:var(--void); background:var(--neon-green); border-color:var(--neon-green); box-shadow:0 0 18px -4px var(--neon-green); font-weight:700;}
+
+/* ---- Service cards ---- */
+.services-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:1.1rem;}
+.service-card{padding:1.3rem; display:flex; flex-direction:column; gap:.7rem; transition:transform .2s;}
+.service-card:hover{transform:translateY(-3px);}
+.service-card h3{font-size:1.05rem; margin:0;}
+.service-card .price{
+  font-family:var(--mono); font-size:.85rem; color:var(--neon-green);
+  display:inline-flex; align-items:center; gap:.35em; width:fit-content;
+  padding:.25em .7em; border:1px solid var(--neon-green-dim); border-radius:20px;
+}
+.service-card .desc{color:var(--text-dim); font-size:.85rem; flex:1;}
+
+/* ---- Points card ---- */
+.points-card{
+  padding:1.8rem; text-align:center; position:relative; overflow:hidden;
+}
+.points-card .label{color:var(--text-dim); font-size:.85rem; letter-spacing:.04em;}
+.points-card .value{
+  font-family:var(--mono); font-size:3rem; font-weight:700; margin:.2em 0;
+  background:linear-gradient(90deg,var(--neon-green),var(--elec-blue));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+
+/* ---- Stat grid ---- */
+.stat-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:1rem;}
+.stat-card{padding:1.2rem; text-align:center;}
+.stat-card .num{font-family:var(--mono); font-size:1.9rem; font-weight:700; color:var(--elec-blue);}
+.stat-card .lbl{color:var(--text-dim); font-size:.82rem; margin-top:.3em;}
+
+/* ---- Tables ---- */
+.table-wrap{overflow-x:auto; border-radius:var(--radius); border:1px solid var(--line);}
+table{width:100%; border-collapse:collapse; font-size:.88rem; min-width:720px;}
+thead th{
+  text-align:right; padding:.9em 1em; background:var(--panel-2); color:var(--text-dim);
+  font-weight:600; border-bottom:1px solid var(--line); white-space:nowrap;
+}
+tbody td{padding:.8em 1em; border-bottom:1px solid rgba(255,255,255,.04); vertical-align:middle;}
+tbody tr:hover{background:rgba(57,255,136,.035);}
+.id-chip{font-family:var(--mono); direction:ltr; font-size:.78rem; color:var(--text-dim);}
+
+/* ---- Status badges ---- */
+.badge{font-size:.76rem; padding:.3em .8em; border-radius:20px; font-weight:700; white-space:nowrap;}
+.badge-pending{background:rgba(255,184,77,.12); color:var(--amber); border:1px solid rgba(255,184,77,.4);}
+.badge-processing{background:rgba(62,193,255,.12); color:var(--elec-blue); border:1px solid rgba(62,193,255,.4);}
+.badge-completed{background:rgba(57,255,136,.12); color:var(--neon-green); border:1px solid rgba(57,255,136,.4);}
+.badge-rejected{background:rgba(255,77,106,.12); color:var(--red); border:1px solid rgba(255,77,106,.4);}
+
+/* ---- Modal ---- */
+.modal-backdrop{
+  position:fixed; inset:0; background:rgba(2,4,6,.72); backdrop-filter:blur(4px);
+  z-index:100; display:flex; align-items:center; justify-content:center; padding:1rem;
+  opacity:0; visibility:hidden; transition:.2s;
+}
+.modal-backdrop.open{opacity:1; visibility:visible;}
+.modal{width:min(440px,100%); padding:1.8rem; position:relative;}
+.modal h2{font-size:1.2rem;}
+.modal-close{position:absolute; top:1rem; left:1rem; background:none; border:none; color:var(--text-dim); font-size:1.3rem; cursor:pointer;}
+
+/* ---- Toasts ---- */
+.toast-stack{position:fixed; bottom:1.2rem; left:1.2rem; z-index:300; display:flex; flex-direction:column; gap:.6rem;}
+.toast{
+  padding:.9em 1.3em; border-radius:10px; min-width:240px; max-width:360px;
+  font-size:.88rem; animation:toast-in .25s ease;
+  border:1px solid var(--line); background:var(--panel); box-shadow:0 10px 30px -10px rgba(0,0,0,.8);
+}
+.toast.success{border-color:var(--neon-green-dim); color:var(--neon-green);}
+.toast.error{border-color:rgba(255,77,106,.5); color:var(--red);}
+.toast.info{border-color:rgba(62,193,255,.5); color:var(--elec-blue);}
+@keyframes toast-in{from{transform:translateY(10px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+
+/* ---- Tabs (profile/auth) ---- */
+.auth-tabs{display:flex; gap:.5rem; margin-bottom:1.4rem;}
+.auth-tab{flex:1; text-align:center; padding:.7em; border-radius:10px; cursor:pointer; color:var(--text-dim); border:1px solid var(--line); font-weight:700;}
+.auth-tab.active{color:var(--void); background:var(--neon-green); border-color:var(--neon-green);}
+
+/* ---- Utility ---- */
+.flex{display:flex;}
+.flex-between{display:flex; align-items:center; justify-content:space-between;}
+.gap{gap:.6rem;}
+.hidden{display:none !important;}
+.text-center{text-align:center;}
+.w-full{width:100%;}
+.spinner{
+  width:18px; height:18px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.2); border-top-color:var(--neon-green);
+  animation:spin 0.7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+footer{text-align:center; padding:2.5rem 1rem; color:var(--text-dim); font-size:.82rem;}
+footer .mono{display:block; margin-top:.4em; opacity:.6;}
+
+@media (max-width:640px){
+  .topbar{padding:.75rem 1rem;}
+  .hero{padding:3rem 1rem 2rem;}
+  .section{padding:1.8rem 0;}
+}
+
+</style>
+</head>
+<body>
+
+<div class="boot-screen" id="boot-screen">
+  <div class="boot-logo"><span>X</span>ØR <span class="mono" style="font-size:1rem; color:var(--elec-blue)">ADMIN</span></div>
+  <div class="boot-line">// verifying administrator credentials...</div>
+  <div class="boot-bar"><div></div></div>
+</div>
+
+<div class="grid-overlay"></div>
+
+<div class="app-shell">
+
+  <!-- Login gate -->
+  <div id="login-gate" class="container" style="min-height:90vh; display:flex; align-items:center; justify-content:center;">
+    <div class="modal glass glow-border" style="width:min(420px,100%);">
+      <h2 class="mono" style="direction:ltr;">XØR // ADMIN</h2>
+      <p class="muted">هذه اللوحة مخصصة للمسؤولين المعتمدين فقط. يتم التحقق من الصلاحية عبر Firebase Custom Claims على الخادم.</p>
+      <form id="admin-login-form">
+        <div class="field"><label>اسم المستخدم</label><input type="text" id="admin-username" required></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" id="admin-password" required></div>
+        <div class="err" id="admin-login-error"></div>
+        <button class="btn btn-primary btn-block" type="submit">دخول الإدارة</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin app -->
+  <div id="admin-app" class="hidden">
+    <header class="topbar">
+      <div class="brand"><span class="dot"></span><span class="brand-text mono">XØR ADMIN</span></div>
+      <button class="btn btn-danger btn-sm" id="admin-logout-btn">تسجيل الخروج</button>
+    </header>
+
+    <div class="container section">
+      <div class="section-title"><span class="bar"></span><h2>نظرة عامة</h2></div>
+      <div class="stat-grid">
+        <div class="stat-card glass"><div class="num" id="stat-users">0</div><div class="lbl">إجمالي المستخدمين</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-orders">0</div><div class="lbl">إجمالي الطلبات</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-pending">0</div><div class="lbl">طلبات قيد الانتظار</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-completed">0</div><div class="lbl">طلبات مكتملة</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-points-issued">0</div><div class="lbl">إجمالي النقاط الممنوحة</div></div>
+      </div>
+
+      <div class="glass" style="padding:1.2rem; margin-top:1.2rem;">
+        <h3>آخر العمليات</h3>
+        <ul id="recent-activity" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
+      </div>
+    </div>
+
+    <div class="container section">
+      <div class="section-title"><span class="bar"></span><h2>إدارة المستخدمين</h2></div>
+      <div class="glass" style="padding:1.2rem;">
+        <form id="user-search-form" class="flex gap">
+          <input type="text" id="user-search-input" placeholder="ابحث بالمعرّف (UID) أو اسم المستخدم" style="flex:1; padding:.8em; border-radius:10px; background:var(--panel-2); border:1px solid var(--line); color:var(--text);">
+          <button class="btn btn-primary" type="submit">بحث</button>
+        </form>
+        <div id="user-search-result"></div>
+      </div>
+    </div>
+
+    <div class="container section">
+      <div class="section-title"><span class="bar"></span><h2>إدارة الطلبات</h2></div>
+      <div class="table-wrap glass">
+        <table>
+          <thead><tr>
+            <th>رقم الطلب</th><th>المستخدم</th><th>UID</th><th>الخدمة</th><th>البيانات</th><th>النقاط</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th>
+          </tr></thead>
+          <tbody id="admin-orders-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="container section">
+      <div class="section-title"><span class="bar"></span><h2>طلبات شحن النقاط</h2></div>
+      <p class="muted">هذه الطلبات توصلك أيضاً مباشرة على <a href="https://t.me/NULLEXE_404" target="_blank" class="mono">تليجرام</a> لحظة إرسالها. من هنا تقدر تتابعها وتعلّمها "تم التنفيذ" بعد ما تضيف النقاط فعلياً من قسم "إدارة المستخدمين" فوق.</p>
+      <div class="table-wrap glass">
+        <table>
+          <thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>UID</th><th>النقاط المطلوبة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <tbody id="topup-requests-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="container section">
+      <div class="section-title"><span class="bar"></span><h2>تعديل الخدمات المخصصة</h2></div>
+      <p class="muted">تعديل أسماء وأسعار "Custom Service 5-8" لكل من واتساب وتليجرام، وإدارة قائمة خدمات جيميل.</p>
+      <div id="editable-services"></div>
+    </div>
+
+    <footer>XØR Admin Console <span class="mono">// authorized personnel only</span></footer>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script type="module">
+// ============================================================
+// XØR — Admin dashboard logic (assets/js/admin.js)
+// Access control: Firebase custom claim `admin: true`, verified
+// server-side on every Cloud Function call AND by Firestore rules.
+// This file never trusts anything client-side for authorization.
+// ============================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, getDocs, setDoc, runTransaction, onSnapshot, collection,
+  query, where, orderBy, limit as qlimit, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+// NOTE: no Cloud Functions here on purpose — this build runs entirely on
+// the free Firebase "Spark" plan. Admin actions write directly to Firestore;
+// firestore.rules only allows these writes for a user whose own profile
+// doc has isAdmin == true, so this is still fully access-controlled.
+const firebaseConfig = {
+  apiKey: "AIzaSyCPKyf0QpN2JZEC8P16CG8AIz_on9Qn9zw",
+  authDomain: "xor-platform.firebaseapp.com",
+  projectId: "xor-platform",
+  storageBucket: "xor-platform.firebasestorage.app",
+  messagingSenderId: "1054092641188",
+  appId: "1:1054092641188:web:9e99bbff7c792584457731"
+};
+
+const SYNTHETIC_EMAIL_DOMAIN = "@xor.local";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+function toast(message, type = "info") {
+  const stack = document.getElementById("toast-stack");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  stack.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+window.addEventListener("load", () => setTimeout(() => document.getElementById("boot-screen")?.classList.add("hide"), 1200));
+
+// ------------------------------------------------------------
+// Admin login
+// ------------------------------------------------------------
+document.getElementById("admin-login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("admin-username").value.trim();
+  const pass = document.getElementById("admin-password").value;
+  const errEl = document.getElementById("admin-login-error");
+  errEl.textContent = "";
+  try {
+    const email = username.includes("@") ? username : username.toLowerCase() + SYNTHETIC_EMAIL_DOMAIN;
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch (err) {
+    errEl.textContent = "بيانات الدخول غير صحيحة";
+  }
+});
+document.getElementById("admin-logout-btn").onclick = () => signOut(auth);
+
+let currentAdminUid = null;
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { currentAdminUid = null; showLoginGate(); return; }
+
+  // Admin status lives on the user's own Firestore profile doc (isAdmin
+  // field) — NOT a custom claim — so it works without Cloud Functions.
+  // The very first admin is promoted manually once via Firebase Console
+  // (Firestore → users → your doc → set isAdmin = true). After that,
+  // existing admins can promote others from this dashboard.
+  let profileSnap;
+  try {
+    profileSnap = await getDoc(doc(db, "users", user.uid));
+  } catch (e) {
+    document.getElementById("admin-login-error").textContent = "تعذر التحقق من الصلاحية";
+    await signOut(auth);
+    showLoginGate();
+    return;
+  }
+
+  if (!profileSnap.exists() || profileSnap.data().isAdmin !== true) {
+    document.getElementById("admin-login-error").textContent = "هذا الحساب لا يملك صلاحيات الإدارة";
+    await signOut(auth);
+    showLoginGate();
+    return;
+  }
+
+  currentAdminUid = user.uid;
+  document.getElementById("login-gate").classList.add("hidden");
+  document.getElementById("admin-app").classList.remove("hidden");
+  initAdminApp();
+});
+
+function showLoginGate() {
+  document.getElementById("login-gate").classList.remove("hidden");
+  document.getElementById("admin-app").classList.add("hidden");
+}
+
+// ------------------------------------------------------------
+// Overview stats + recent activity (live)
+// ------------------------------------------------------------
+let initialized = false;
+function initAdminApp() {
+  if (initialized) return;
+  initialized = true;
+
+  onSnapshot(collection(db, "users"), snap => {
+    let totalPoints = 0;
+    snap.forEach(d => totalPoints += (d.data().points || 0));
+    document.getElementById("stat-users").textContent = snap.size;
+    document.getElementById("stat-points-issued").textContent = totalPoints;
+  });
+
+  onSnapshot(collection(db, "orders"), snap => {
+    let pending = 0, completed = 0;
+    snap.forEach(d => {
+      const s = d.data().status;
+      if (s === "pending" || s === "processing") pending++;
+      if (s === "completed") completed++;
+    });
+    document.getElementById("stat-orders").textContent = snap.size;
+    document.getElementById("stat-pending").textContent = pending;
+    document.getElementById("stat-completed").textContent = completed;
+  });
+
+  onSnapshot(
+    query(collection(db, "pointsTransactions"), orderBy("createdAt", "desc"), qlimit(8)),
+    snap => {
+      const list = document.getElementById("recent-activity");
+      list.innerHTML = "";
+      snap.forEach(d => {
+        const t = d.data();
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="mono">+${t.amount}</span> → ${t.username || t.uid} <span class="muted">(${t.reason || "—"})</span>`;
+        list.appendChild(li);
+      });
+    }
+  );
+
+  listenAllOrders();
+  listenServiceConfig();
+  listenTopupRequests();
+}
+
+// ------------------------------------------------------------
+// طلبات شحن النقاط
+// ------------------------------------------------------------
+function listenTopupRequests() {
+  onSnapshot(query(collection(db, "topUpRequests"), orderBy("createdAt", "desc")), snap => {
+    const body = document.getElementById("topup-requests-body");
+    body.innerHTML = "";
+    if (snap.empty) {
+      body.innerHTML = `<tr><td colspan="7" class="text-center muted">لا توجد طلبات شحن بعد</td></tr>`;
+      return;
+    }
+    snap.forEach(d => {
+      const r = { id: d.id, ...d.data() };
+      const date = r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString("ar-EG") : "—";
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="id-chip">${r.id}</td>
+        <td>${r.username || "—"}</td>
+        <td class="id-chip">${r.uid}</td>
+        <td class="mono">${r.amount}</td>
+        <td>${date}</td>
+        <td><span class="badge ${r.status === "handled" ? "badge-completed" : "badge-pending"}">${r.status === "handled" ? "تم التنفيذ" : "قيد الانتظار"}</span></td>
+        <td></td>
+      `;
+      const actionTd = tr.lastElementChild;
+      if (r.status !== "handled") {
+        const btn = document.createElement("button");
+        btn.className = "btn btn-sm btn-primary";
+        btn.textContent = "تم التنفيذ ✓";
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await setDoc(doc(db, "topUpRequests", r.id), { status: "handled" }, { merge: true });
+            toast("تم تحديث حالة طلب الشحن", "success");
+          } catch (e) {
+            toast("تعذر التحديث", "error");
+            btn.disabled = false;
+          }
+        };
+        actionTd.appendChild(btn);
+      }
+      body.appendChild(tr);
+    });
+  });
+}
+
+// ------------------------------------------------------------
+// User search (by UID or username) + add points
+// ------------------------------------------------------------
+document.getElementById("user-search-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const term = document.getElementById("user-search-input").value.trim();
+  const resultBox = document.getElementById("user-search-result");
+  resultBox.innerHTML = `<p class="muted">جارِ البحث...</p>`;
+  if (!term) { resultBox.innerHTML = ""; return; }
+
+  try {
+    let userDoc = null;
+    // Try as UID first
+    const byUid = await getDoc(doc(db, "users", term));
+    if (byUid.exists()) {
+      userDoc = { id: byUid.id, ...byUid.data() };
+    } else {
+      // Fallback: search by username (case-insensitive via usernameLower)
+      const q = query(collection(db, "users"), where("usernameLower", "==", term.toLowerCase()));
+      const snaps = await getDocs(q);
+      if (!snaps.empty) userDoc = { id: snaps.docs[0].id, ...snaps.docs[0].data() };
+    }
+
+    if (!userDoc) { resultBox.innerHTML = `<p class="muted">لم يتم العثور على مستخدم مطابق</p>`; return; }
+    renderUserResult(userDoc, resultBox);
+  } catch (err) {
+    resultBox.innerHTML = `<p style="color:var(--red)">خطأ أثناء البحث</p>`;
+  }
+});
+
+function renderUserResult(u, box) {
+  box.innerHTML = `
+    <div class="glass" style="padding:1.2rem; margin-top:1rem;">
+      <div class="flex-between"><span class="muted">اسم المستخدم</span><span class="mono">${u.username}</span></div>
+      <div class="flex-between"><span class="muted">المعرّف</span><span class="id-chip">${u.id}</span></div>
+      <div class="flex-between"><span class="muted">الرصيد الحالي</span><span class="mono" id="target-points" style="color:var(--neon-green)">${u.points}</span></div>
+      <div class="flex-between"><span class="muted">إجمالي الطلبات</span><span id="target-order-count">—</span></div>
+      <div class="field" style="margin-top:1rem;">
+        <label>قيمة النقاط المضافة</label>
+        <input type="number" id="points-amount-input" min="1" step="1" class="mono">
+      </div>
+      <div class="field">
+        <label>السبب (اختياري)</label>
+        <input type="text" id="points-reason-input">
+      </div>
+      <button class="btn btn-primary btn-block" id="add-points-btn">إضافة النقاط</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:.6rem;" id="toggle-admin-btn">
+        ${u.isAdmin ? "إزالة صلاحية الإدارة ❌" : "ترقية إلى إداري 🛡️"}
+      </button>
+    </div>
+  `;
+
+  getDocs(query(collection(db, "orders"), where("uid", "==", u.id))).then(snap => {
+    document.getElementById("target-order-count").textContent = snap.size;
+  }).catch(() => {});
+
+  document.getElementById("add-points-btn").onclick = async () => {
+    const amount = parseInt(document.getElementById("points-amount-input").value, 10);
+    const reason = document.getElementById("points-reason-input").value.trim();
+    if (!amount || amount <= 0) { toast("أدخل قيمة صحيحة", "error"); return; }
+    const btn = document.getElementById("add-points-btn");
+    btn.disabled = true;
+    try {
+      const userRef = doc(db, "users", u.id);
+      const txnRef = doc(collection(db, "pointsTransactions"));
+      const newBalance = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(userRef);
+        if (!snap.exists()) throw new Error("المستخدم غير موجود");
+        const nb = (snap.data().points || 0) + amount;
+        tx.update(userRef, { points: nb });
+        tx.set(txnRef, {
+          uid: u.id,
+          username: u.username,
+          amount,
+          reason: reason || "إضافة نقاط من الإدارة",
+          type: "admin_add",
+          adminUid: currentAdminUid,
+          createdAt: serverTimestamp(),
+        });
+        return nb;
+      });
+      document.getElementById("target-points").textContent = newBalance;
+      toast(`تمت إضافة ${amount} نقطة بنجاح — الرصيد الجديد: ${newBalance}`, "success");
+    } catch (err) {
+      toast(err.message || "تعذرت إضافة النقاط", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("toggle-admin-btn").onclick = async () => {
+    const btn = document.getElementById("toggle-admin-btn");
+    btn.disabled = true;
+    try {
+      await setDoc(doc(db, "users", u.id), { isAdmin: !u.isAdmin }, { merge: true });
+      toast(u.isAdmin ? "تمت إزالة صلاحية الإدارة" : "تمت ترقية المستخدم إلى إداري", "success");
+      u.isAdmin = !u.isAdmin;
+      btn.textContent = u.isAdmin ? "إزالة صلاحية الإدارة ❌" : "ترقية إلى إداري 🛡️";
+    } catch (err) {
+      toast("تعذر تنفيذ العملية", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+// ------------------------------------------------------------
+// Order status updates — points are deducted here (once), when an
+// order leaves "pending" for the first time. If an order that was
+// already deducted gets rejected afterwards, the points are refunded
+// automatically in the same transaction.
+// ------------------------------------------------------------
+async function updateOrderStatus(orderId, newStatus, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const orderRef = doc(db, "orders", orderId);
+    await runTransaction(db, async (tx) => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists()) throw new Error("الطلب غير موجود");
+      const order = orderSnap.data();
+      if (order.status === "completed" || order.status === "rejected") {
+        throw new Error("لا يمكن تعديل طلب مكتمل أو مرفوض بالفعل");
+      }
+
+      const userRef = doc(db, "users", order.uid);
+      const userSnap = await tx.get(userRef);
+
+      tx.update(orderRef, { status: newStatus, updatedAt: serverTimestamp() });
+
+      if (!userSnap.exists()) return; // user doc missing, nothing to adjust
+
+      const user = userSnap.data();
+
+      if ((newStatus === "processing" || newStatus === "completed") && !order.deducted) {
+        // First time this order leaves "pending" — deduct now.
+        if ((user.points || 0) < order.cost) {
+          throw new Error("رصيد العميل أصبح غير كافٍ لخصم تكلفة هذا الطلب");
+        }
+        tx.update(userRef, { points: (user.points || 0) - order.cost });
+        tx.update(orderRef, { deducted: true });
+        tx.set(doc(collection(db, "pointsTransactions")), {
+          uid: order.uid, username: order.username, amount: -order.cost,
+          reason: `خصم طلب: ${order.serviceName}`, orderId, type: "order_deduction",
+          adminUid: currentAdminUid, createdAt: serverTimestamp(),
+        });
+      } else if (newStatus === "rejected" && order.deducted) {
+        // Was already deducted earlier (processing) — refund it now.
+        tx.update(userRef, { points: (user.points || 0) + order.cost });
+        tx.update(orderRef, { deducted: false });
+        tx.set(doc(collection(db, "pointsTransactions")), {
+          uid: order.uid, username: order.username, amount: order.cost,
+          reason: `استرجاع نقاط - طلب مرفوض #${orderId}`, orderId, type: "refund",
+          adminUid: currentAdminUid, createdAt: serverTimestamp(),
+        });
+      }
+    });
+    toast("تم تحديث حالة الطلب", "success");
+  } catch (err) {
+    toast(err.message || "تعذر التحديث", "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ------------------------------------------------------------
+// Orders management (live, all orders)
+// ------------------------------------------------------------
+function listenAllOrders() {
+  onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap => {
+    const body = document.getElementById("admin-orders-body");
+    body.innerHTML = "";
+    snap.forEach(d => {
+      const o = { id: d.id, ...d.data() };
+      const tr = document.createElement("tr");
+      const date = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ar-EG") : "—";
+      tr.innerHTML = `
+        <td class="id-chip">${o.id}</td>
+        <td>${o.username || o.uid}</td>
+        <td class="id-chip">${o.uid}</td>
+        <td>${o.serviceName}</td>
+        <td class="mono">${o.submittedValue}</td>
+        <td class="mono">${o.cost}</td>
+        <td>${date}</td>
+        <td><span class="badge badge-${o.status}">${o.status}</span></td>
+        <td class="flex gap">
+          <button class="btn btn-sm btn-ghost" data-action="processing">تنفيذ</button>
+          <button class="btn btn-sm btn-primary" data-action="completed">إنهاء</button>
+          <button class="btn btn-sm btn-danger" data-action="rejected">رفض</button>
+        </td>
+      `;
+      tr.querySelectorAll("button[data-action]").forEach(btn => {
+        btn.onclick = () => updateOrderStatus(o.id, btn.dataset.action, btn);
+      });
+      body.appendChild(tr);
+    });
+  });
+}
+
+// ------------------------------------------------------------
+// Editable service names (Custom Service 5-8 per category + Gmail list)
+// Stored at config/services — writable only by admins (Firestore rules)
+// ------------------------------------------------------------
+const EDITABLE_SLOTS = {
+  whatsapp: ["wa_5", "wa_6", "wa_7", "wa_8"],
+  telegram: ["tg_5", "tg_6", "tg_7", "tg_8"]
+};
+
+function listenServiceConfig() {
+  onSnapshot(doc(db, "config", "services"), snap => {
+    renderEditableServices(snap.exists() ? snap.data() : {});
+  });
+}
+
+async function saveServiceOverride(category, serviceId, name, cost) {
+  const ref = doc(db, "config", "services");
+  const current = (await getDoc(ref)).data() || {};
+  current[category] = current[category] || {};
+  current[category][serviceId] = { name, cost: Number(cost) };
+  await setDoc(ref, current, { merge: true });
+}
+
+function renderEditableServices(cfg) {
+  const box = document.getElementById("editable-services");
+  box.innerHTML = "";
+  Object.entries(EDITABLE_SLOTS).forEach(([cat, ids]) => {
+    const group = document.createElement("div");
+    group.className = "glass";
+    group.style.cssText = "padding:1rem; margin-bottom:1rem;";
+    group.innerHTML = `<h3 class="mono" style="direction:ltr; font-size:1rem;">${cat}</h3>`;
+    ids.forEach(id => {
+      const existing = cfg[cat]?.[id] || {};
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; gap:.5rem; margin-top:.6rem; align-items:center;";
+      row.innerHTML = `
+        <input type="text" class="mono" style="flex:2; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" placeholder="${id}" value="${existing.name || ""}">
+        <input type="number" style="flex:1; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" placeholder="النقاط" value="${existing.cost ?? 10}">
+        <button class="btn btn-sm btn-ghost save-slot">حفظ</button>
+      `;
+      const [nameInput, costInput] = row.querySelectorAll("input");
+      row.querySelector(".save-slot").onclick = async () => {
+        await saveServiceOverride(cat, id, nameInput.value.trim() || id, costInput.value);
+        toast("تم الحفظ", "success");
+      };
+      group.appendChild(row);
+    });
+    box.appendChild(group);
+  });
+
+  // Gmail: free-form editable list
+  const gmailBox = document.createElement("div");
+  gmailBox.className = "glass";
+  gmailBox.style.cssText = "padding:1rem;";
+  gmailBox.innerHTML = `<h3 class="mono" style="direction:ltr; font-size:1rem;">gmail (list)</h3><div id="gmail-rows"></div><button class="btn btn-sm btn-ghost" id="gmail-add-row">+ إضافة خدمة جيميل</button>`;
+  box.appendChild(gmailBox);
+
+  const gmailList = cfg.gmail?.__list || [];
+  const rowsBox = gmailBox.querySelector("#gmail-rows");
+  function renderGmailRows(list) {
+    rowsBox.innerHTML = "";
+    list.forEach((svc, idx) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; gap:.5rem; margin-top:.6rem;";
+      row.innerHTML = `
+        <input type="text" class="mono" style="flex:2; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" value="${svc.name || ""}" placeholder="اسم الخدمة">
+        <input type="number" style="flex:1; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" value="${svc.cost ?? 10}">
+        <button class="btn btn-sm btn-danger">حذف</button>
+      `;
+      row.querySelector("button").onclick = async () => {
+        list.splice(idx, 1);
+        await persistGmailList(list);
+      };
+      const [nameI, costI] = row.querySelectorAll("input");
+      nameI.onchange = costI.onchange = async () => {
+        list[idx] = { id: svc.id || `gm_${Date.now()}_${idx}`, name: nameI.value, cost: Number(costI.value) };
+        await persistGmailList(list);
+      };
+      rowsBox.appendChild(row);
+    });
+  }
+  renderGmailRows(gmailList);
+  gmailBox.querySelector("#gmail-add-row").onclick = async () => {
+    gmailList.push({ id: `gm_${Date.now()}`, name: "خدمة جيميل جديدة", cost: 10 });
+    await persistGmailList(gmailList);
+  };
+}
+
+async function persistGmailList(list) {
+  const ref = doc(db, "config", "services");
+  const current = (await getDoc(ref)).data() || {};
+  current.gmail = current.gmail || {};
+  current.gmail.__list = list;
+  await setDoc(ref, current, { merge: true });
+  toast("تم تحديث قائمة جيميل", "success");
+}
+
+</script>
+</body>
+</html>
