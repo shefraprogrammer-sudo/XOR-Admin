@@ -284,6 +284,33 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
   .section{padding:1.8rem 0;}
 }
 
+
+/* ---- Mobile-first admin: compact tabs + cards ---- */
+.sticky-head{position:sticky; top:0; z-index:40; background:rgba(5,7,10,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--line);}
+.sticky-head .topbar{position:static; padding:.45rem .8rem; border-bottom:none; background:transparent; backdrop-filter:none;}
+.sticky-head .brand{font-size:1.05rem;}
+.tabs{display:flex; gap:.3rem; padding:.3rem .5rem .45rem; overflow-x:auto;}
+.tab{position:relative; flex:1 0 56px; display:flex; flex-direction:column; align-items:center; gap:.05rem; padding:.3rem .2rem; border-radius:10px;
+  border:1px solid transparent; background:transparent; color:var(--text-dim); font-family:var(--sans); font-size:.62rem; cursor:pointer;}
+.tab .ic{font-size:1rem; line-height:1.2;}
+.tab.active{color:var(--neon-green); border-color:var(--neon-green-dim); background:rgba(57,255,136,.08);}
+.bdg{position:absolute; top:-3px; left:4px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--red); color:#fff;
+  font:700 .62rem/16px var(--mono); text-align:center; font-style:normal;}
+.panel{display:none; padding:.9rem .8rem 2rem; max-width:900px; margin:0 auto;}
+.panel.active{display:block;}
+.mini{padding:.3em .65em; font-size:.75rem; border-radius:7px;}
+.row-card{padding:.7rem .8rem; margin-bottom:.6rem; display:flex; flex-direction:column; gap:.45rem; font-size:.85rem;}
+.rc-top{display:flex; justify-content:space-between; align-items:center; gap:.5rem;}
+.rc-meta{display:flex; flex-wrap:wrap; gap:.25rem .8rem; color:var(--text-dim); font-size:.76rem;}
+.rc-act{display:flex; gap:.4rem; flex-wrap:wrap;}
+.cp{cursor:pointer; word-break:break-all;}
+.filters{display:flex; gap:.4rem; flex-wrap:wrap; margin-bottom:.8rem;}
+.svc-row{display:grid; grid-template-columns:1fr 78px auto; gap:.4rem; align-items:center;}
+.svc-row input, .inp{width:100%; padding:.55em .7em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text); font-family:var(--sans); font-size:16px; outline:none;}
+.stat-grid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr)) !important; gap:.6rem !important;}
+.stat-card{padding:.7rem !important;} .stat-card .num{font-size:1.3rem !important;}
+.toast{min-width:0;}
+@media (max-width:640px){ .toast-stack{left:.6rem; right:.6rem; bottom:.8rem;} .toast{max-width:none; width:100%;} }
 </style>
 </head>
 <body>
@@ -314,68 +341,68 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
 
   <!-- Admin app -->
   <div id="admin-app" class="hidden">
-    <header class="topbar">
-      <div class="brand"><span class="dot"></span><span class="brand-text mono">XØR ADMIN</span></div>
-      <button class="btn btn-danger btn-sm" id="admin-logout-btn">تسجيل الخروج</button>
-    </header>
+    <div class="sticky-head">
+      <header class="topbar">
+        <div class="brand"><span class="dot"></span><span class="brand-text mono">XØR ADMIN</span></div>
+        <button class="btn btn-danger btn-sm mini" id="admin-logout-btn">خروج</button>
+      </header>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="overview"><span class="ic">📊</span>عامة</button>
+        <button class="tab" data-tab="users"><span class="ic">👥</span>العملاء</button>
+        <button class="tab" data-tab="orders"><span class="ic">📦</span>الطلبات<i class="bdg hidden" id="bdg-orders">0</i></button>
+        <button class="tab" data-tab="topups"><span class="ic">⚡</span>الشحن<i class="bdg hidden" id="bdg-topups">0</i></button>
+        <button class="tab" data-tab="services"><span class="ic">🛠️</span>الخدمات</button>
+      </nav>
+    </div>
 
-    <div class="container section">
-      <div class="section-title"><span class="bar"></span><h2>نظرة عامة</h2></div>
+    <section class="panel active" id="panel-overview">
       <div class="stat-grid">
-        <div class="stat-card glass"><div class="num" id="stat-users">0</div><div class="lbl">إجمالي المستخدمين</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-users">0</div><div class="lbl">المستخدمين</div></div>
         <div class="stat-card glass"><div class="num" id="stat-orders">0</div><div class="lbl">إجمالي الطلبات</div></div>
-        <div class="stat-card glass"><div class="num" id="stat-pending">0</div><div class="lbl">طلبات قيد الانتظار</div></div>
-        <div class="stat-card glass"><div class="num" id="stat-completed">0</div><div class="lbl">طلبات مكتملة</div></div>
-        <div class="stat-card glass"><div class="num" id="stat-points-issued">0</div><div class="lbl">إجمالي النقاط الممنوحة</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-pending">0</div><div class="lbl">قيد الانتظار</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-completed">0</div><div class="lbl">مكتملة</div></div>
+        <div class="stat-card glass"><div class="num" id="stat-points-issued">0</div><div class="lbl">النقاط الممنوحة</div></div>
       </div>
-
-      <div class="glass" style="padding:1.2rem; margin-top:1.2rem;">
-        <h3>آخر العمليات</h3>
-        <ul id="recent-activity" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
+      <div class="glass" style="padding:1rem; margin-top:1rem;">
+        <h3 style="font-size:1rem;">آخر العمليات</h3>
+        <ul id="recent-activity" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:.5rem; font-size:.85rem;"></ul>
       </div>
-    </div>
+    </section>
 
-    <div class="container section">
-      <div class="section-title"><span class="bar"></span><h2>إدارة المستخدمين</h2></div>
-      <div class="glass" style="padding:1.2rem;">
-        <form id="user-search-form" class="flex gap">
-          <input type="text" id="user-search-input" placeholder="ابحث بالمعرّف (UID) أو اسم المستخدم" style="flex:1; padding:.8em; border-radius:10px; background:var(--panel-2); border:1px solid var(--line); color:var(--text);">
-          <button class="btn btn-primary" type="submit">بحث</button>
-        </form>
-        <div id="user-search-result"></div>
+    <section class="panel" id="panel-users">
+      <form id="user-search-form" class="flex gap" style="margin-bottom:.8rem;">
+        <input type="text" id="user-search-input" class="inp" placeholder="ابحث بالاسم أو الـ UID" style="flex:1;">
+        <button class="btn btn-primary btn-sm" type="submit">بحث</button>
+      </form>
+      <div id="user-search-result"></div>
+      <div id="users-list" style="margin-top:.8rem;"></div>
+    </section>
+
+    <section class="panel" id="panel-orders"><div id="admin-orders-list"></div></section>
+
+    <section class="panel" id="panel-topups">
+      <div class="filters">
+        <button class="btn btn-sm btn-primary" id="tf-new">الجديدة (0)</button>
+        <button class="btn btn-sm btn-ghost" id="tf-all">الكل</button>
       </div>
-    </div>
+      <div id="topup-list"></div>
+    </section>
 
-    <div class="container section">
-      <div class="section-title"><span class="bar"></span><h2>إدارة الطلبات</h2></div>
-      <div class="table-wrap glass">
-        <table>
-          <thead><tr>
-            <th>رقم الطلب</th><th>المستخدم</th><th>UID</th><th>الخدمة</th><th>البيانات</th><th>النقاط</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th>
-          </tr></thead>
-          <tbody id="admin-orders-body"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="container section">
-      <div class="section-title"><span class="bar"></span><h2>طلبات شحن النقاط</h2></div>
-      <p class="muted">هذه الطلبات توصلك أيضاً مباشرة على <a href="https://t.me/NULLEXE_404" target="_blank" class="mono">تليجرام</a> لحظة إرسالها. من هنا تقدر تتابعها وتعلّمها "تم التنفيذ" بعد ما تضيف النقاط فعلياً من قسم "إدارة المستخدمين" فوق.</p>
-      <div class="table-wrap glass">
-        <table>
-          <thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>UID</th><th>النقاط المطلوبة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead>
-          <tbody id="topup-requests-body"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="container section">
-      <div class="section-title"><span class="bar"></span><h2>تعديل الخدمات المخصصة</h2></div>
-      <p class="muted">تعديل أسماء وأسعار "Custom Service 5-8" لكل من واتساب وتليجرام، وإدارة قائمة خدمات جيميل.</p>
-      <div id="editable-services"></div>
-    </div>
+    <section class="panel" id="panel-services">
+      <div class="filters" id="svc-cats"></div>
+      <div id="svc-editor"></div>
+    </section>
 
     <footer>XØR Admin Console <span class="mono">// authorized personnel only</span></footer>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="msg-modal">
+  <div class="modal glass glow-border">
+    <button class="modal-close" id="msg-close">×</button>
+    <h2 id="msg-title">رسالة للعميل</h2>
+    <div class="field"><textarea id="msg-text" rows="3" placeholder="اكتب رسالتك... هتظهر للعميل في شريط الإشعارات"></textarea></div>
+    <button class="btn btn-primary btn-block" id="msg-send">إرسال ✉️</button>
   </div>
 </div>
 
@@ -393,7 +420,7 @@ import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, getDocs, setDoc, runTransaction, onSnapshot, collection,
+  getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, runTransaction, onSnapshot, collection,
   query, where, orderBy, limit as qlimit, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 // NOTE: no Cloud Functions here on purpose — this build runs entirely on
@@ -486,6 +513,102 @@ function showLoginGate() {
 // Overview stats + recent activity (live)
 // ------------------------------------------------------------
 let initialized = false;
+let usersCache = [];
+
+// ---------- helpers ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = t => t?.toDate ? t.toDate().toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+function copyText(txt) {
+  const done = () => toast("تم النسخ 📋", "success");
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done).catch(() => {});
+  else { const t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (_) {} t.remove(); }
+}
+function setBadge(id, n) { const b = document.getElementById(id); b.textContent = n; b.classList.toggle("hidden", !n); }
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + t.dataset.tab));
+  window.scrollTo({ top: 0 });
+});
+
+// ---------- رسائل للعميل (تظهر في شريط الإشعارات عنده) ----------
+async function pushNote(uid, text, type = "info") {
+  const ref = doc(db, "users", uid);
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const list = [...(snap.data().notifications || []),
+      { id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text, type, ts: Date.now() }].slice(-30);
+    tx.update(ref, { notifications: list });
+  });
+}
+let msgTarget = null;
+function openMsg(u) {
+  msgTarget = u;
+  document.getElementById("msg-title").textContent = "رسالة إلى " + u.username;
+  document.getElementById("msg-text").value = "";
+  document.getElementById("msg-modal").classList.add("open");
+}
+document.getElementById("msg-close").onclick = () => document.getElementById("msg-modal").classList.remove("open");
+document.getElementById("msg-send").onclick = async () => {
+  const text = document.getElementById("msg-text").value.trim();
+  if (!text || !msgTarget) return;
+  const btn = document.getElementById("msg-send");
+  btn.disabled = true;
+  try {
+    await pushNote(msgTarget.id, "📩 " + text, "info");
+    toast("تم إرسال الرسالة للعميل ✅", "success");
+    document.getElementById("msg-modal").classList.remove("open");
+  } catch (e) { toast("تعذر الإرسال: " + (e.code || e.message), "error"); }
+  finally { btn.disabled = false; }
+};
+
+// ---------- إلغاء / إعادة تفعيل حساب ----------
+async function toggleBan(u) {
+  const ban = !u.disabled;
+  if (ban && !confirm(`إلغاء حساب ${u.username}؟\nمش هيعرف يدخل تاني ولازم يعمل حساب جديد.`)) return false;
+  try {
+    await setDoc(doc(db, "users", u.id), ban ? { disabled: true, disabledAt: Date.now() } : { disabled: false }, { merge: true });
+    u.disabled = ban;
+    toast(ban ? "تم إلغاء الحساب 🚫" : "تمت إعادة تفعيل الحساب ✅", "success");
+    return true;
+  } catch (e) { toast("تعذر التنفيذ: " + (e.code || e.message), "error"); return false; }
+}
+
+// ---------- قائمة العملاء ----------
+function renderUsersList() {
+  const box = document.getElementById("users-list");
+  if (!box) return;
+  const q = document.getElementById("user-search-input").value.replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, "").trim().toLowerCase();
+  const list = usersCache
+    .filter(u => !q || (u.username || "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q))
+    .sort((a, b) => (a.username || "").localeCompare(b.username || ""));
+  box.innerHTML = list.length ? "" : `<p class="muted text-center">لا يوجد مستخدمين</p>`;
+  list.forEach(u => {
+    const el = document.createElement("div");
+    el.className = "glass row-card";
+    el.innerHTML = `
+      <div class="rc-top"><b class="cp" data-open>${esc(u.username)}${u.isAdmin ? " 🛡️" : ""}${u.disabled ? ' <span class="badge badge-rejected">ملغي</span>' : ""}</b>
+        <span class="mono" style="color:var(--neon-green)">⚡${u.points || 0}</span></div>
+      <div class="rc-act">
+        <button class="btn btn-ghost btn-sm mini" data-open>➕ نقاط</button>
+        <button class="btn btn-ghost btn-sm mini" data-msg>✉️ رسالة</button>
+        <button class="btn btn-ghost btn-sm mini" data-copy>📋 ID</button>
+        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" data-ban>${u.disabled ? "تفعيل" : "🚫 إلغاء الحساب"}</button>`}
+      </div>`;
+    el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+      const rb = document.getElementById("user-search-result");
+      renderUserResult(u, rb);
+      rb.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    el.querySelector("[data-msg]").onclick = () => openMsg(u);
+    el.querySelector("[data-copy]").onclick = () => copyText(u.id);
+    const ban = el.querySelector("[data-ban]");
+    if (ban) ban.onclick = () => toggleBan(u);
+    box.appendChild(el);
+  });
+}
+document.getElementById("user-search-input").addEventListener("input", renderUsersList);
 function initAdminApp() {
   if (initialized) return;
   initialized = true;
@@ -494,6 +617,8 @@ function initAdminApp() {
     let totalPoints = 0;
     snap.forEach(d => totalPoints += (d.data().points || 0));
     document.getElementById("stat-users").textContent = snap.size;
+    usersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderUsersList();
     document.getElementById("stat-points-issued").textContent = totalPoints;
   });
 
@@ -529,50 +654,58 @@ function initAdminApp() {
 }
 
 // ------------------------------------------------------------
-// طلبات شحن النقاط
+// طلبات شحن النقاط (أيقونة + عدّاد الجديد)
 // ------------------------------------------------------------
+let topupFilter = "new", topupCache = [], firstTopup = true;
 function listenTopupRequests() {
   onSnapshot(query(collection(db, "topUpRequests"), orderBy("createdAt", "desc")), snap => {
-    const body = document.getElementById("topup-requests-body");
-    body.innerHTML = "";
-    if (snap.empty) {
-      body.innerHTML = `<tr><td colspan="7" class="text-center muted">لا توجد طلبات شحن بعد</td></tr>`;
-      return;
-    }
-    snap.forEach(d => {
-      const r = { id: d.id, ...d.data() };
-      const date = r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString("ar-EG") : "—";
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="id-chip">${r.id}</td>
-        <td>${r.username || "—"}</td>
-        <td class="id-chip">${r.uid}</td>
-        <td class="mono">${r.amount}</td>
-        <td>${date}</td>
-        <td><span class="badge ${r.status === "handled" ? "badge-completed" : "badge-pending"}">${r.status === "handled" ? "تم التنفيذ" : "قيد الانتظار"}</span></td>
-        <td></td>
-      `;
-      const actionTd = tr.lastElementChild;
-      if (r.status !== "handled") {
-        const btn = document.createElement("button");
-        btn.className = "btn btn-sm btn-primary";
-        btn.textContent = "تم التنفيذ ✓";
-        btn.onclick = async () => {
-          btn.disabled = true;
-          try {
-            await setDoc(doc(db, "topUpRequests", r.id), { status: "handled" }, { merge: true });
-            toast("تم تحديث حالة طلب الشحن", "success");
-          } catch (e) {
-            toast("تعذر التحديث", "error");
-            btn.disabled = false;
-          }
-        };
-        actionTd.appendChild(btn);
-      }
-      body.appendChild(tr);
+    topupCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!firstTopup) snap.docChanges().forEach(c => {
+      if (c.type === "added" && !c.doc.metadata.hasPendingWrites)
+        toast(`⚡ طلب شحن جديد: ${c.doc.data().username} — ${c.doc.data().amount} نقطة`, "info");
     });
+    firstTopup = false;
+    renderTopups();
   });
 }
+function renderTopups() {
+  const pending = topupCache.filter(r => r.status !== "handled");
+  setBadge("bdg-topups", pending.length);
+  document.getElementById("tf-new").textContent = `الجديدة (${pending.length})`;
+  document.getElementById("tf-new").className = "btn btn-sm " + (topupFilter === "new" ? "btn-primary" : "btn-ghost");
+  document.getElementById("tf-all").className = "btn btn-sm " + (topupFilter === "all" ? "btn-primary" : "btn-ghost");
+  const list = topupFilter === "new" ? pending : topupCache;
+  const box = document.getElementById("topup-list");
+  box.innerHTML = list.length ? "" : `<p class="muted text-center">${topupFilter === "new" ? "لا توجد طلبات جديدة 🎉" : "لا توجد طلبات شحن بعد"}</p>`;
+  list.forEach(r => {
+    const done = r.status === "handled";
+    const el = document.createElement("div");
+    el.className = "glass row-card";
+    el.innerHTML = `
+      <div class="rc-top"><b>${esc(r.username || "—")}</b><span class="badge ${done ? "badge-completed" : "badge-pending"}">${done ? "تم التنفيذ" : "جديد"}</span></div>
+      <div class="rc-meta"><span class="mono" style="color:var(--neon-green)">⚡ ${esc(r.amount)} نقطة</span><span>${fmt(r.createdAt)}</span></div>
+      <div class="rc-meta"><span class="id-chip cp" data-copy>${esc(r.uid)} 📋</span></div>
+      <div class="rc-act"></div>`;
+    el.querySelector("[data-copy]").onclick = () => copyText(r.uid);
+    if (!done) {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-sm btn-primary mini";
+      btn.textContent = "تم التنفيذ ✓";
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          await setDoc(doc(db, "topUpRequests", r.id), { status: "handled" }, { merge: true });
+          toast("تم تحديث حالة طلب الشحن", "success");
+          pushNote(r.uid, `⚡ تم تنفيذ طلب شحن ${r.amount} نقطة ✅`, "success").catch(() => {});
+        } catch (e) { toast("تعذر التحديث", "error"); btn.disabled = false; }
+      };
+      el.querySelector(".rc-act").appendChild(btn);
+    }
+    box.appendChild(el);
+  });
+}
+document.getElementById("tf-new").onclick = () => { topupFilter = "new"; renderTopups(); };
+document.getElementById("tf-all").onclick = () => { topupFilter = "all"; renderTopups(); };
 
 // ------------------------------------------------------------
 // User search (by UID or username) + add points
@@ -627,11 +760,19 @@ function renderUserResult(u, box) {
         <input type="text" id="points-reason-input">
       </div>
       <button class="btn btn-primary btn-block" id="add-points-btn">إضافة النقاط</button>
+      <div class="rc-act" style="margin-top:.8rem;">
+        <button class="btn btn-ghost btn-sm mini" id="msg-user-btn">✉️ رسالة</button>
+        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" id="ban-user-btn">${u.disabled ? "إعادة تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
+      </div>
       <button class="btn btn-ghost btn-block" style="margin-top:.6rem;" id="toggle-admin-btn">
         ${u.isAdmin ? "إزالة صلاحية الإدارة ❌" : "ترقية إلى إداري 🛡️"}
       </button>
     </div>
   `;
+
+  document.getElementById("msg-user-btn").onclick = () => openMsg(u);
+  const banBtn = document.getElementById("ban-user-btn");
+  if (banBtn) banBtn.onclick = async () => { if (await toggleBan(u)) renderUserResult(u, box); };
 
   getDocs(query(collection(db, "orders"), where("uid", "==", u.id))).then(snap => {
     document.getElementById("target-order-count").textContent = snap.size;
@@ -746,134 +887,116 @@ async function updateOrderStatus(orderId, newStatus, btn) {
 }
 
 // ------------------------------------------------------------
-// Orders management (live, all orders)
+// Orders management (live, all orders) — كروت مناسبة للهاتف
 // ------------------------------------------------------------
+const ST = { pending: "قيد الانتظار", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
+let firstOrders = true;
 function listenAllOrders() {
   onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap => {
-    const body = document.getElementById("admin-orders-body");
-    body.innerHTML = "";
+    if (!firstOrders) snap.docChanges().forEach(c => {
+      if (c.type === "added" && !c.doc.metadata.hasPendingWrites)
+        toast(`📦 طلب جديد: ${c.doc.data().serviceName} — ${c.doc.data().username || ""}`, "info");
+    });
+    firstOrders = false;
+    const box = document.getElementById("admin-orders-list");
+    box.innerHTML = snap.size ? "" : `<p class="muted text-center">لا توجد طلبات بعد</p>`;
+    let open = 0;
     snap.forEach(d => {
       const o = { id: d.id, ...d.data() };
-      const tr = document.createElement("tr");
-      const date = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ar-EG") : "—";
-      tr.innerHTML = `
-        <td class="id-chip">${o.id}</td>
-        <td>${o.username || o.uid}</td>
-        <td class="id-chip">${o.uid}</td>
-        <td>${o.serviceName}</td>
-        <td class="mono">${o.submittedValue}</td>
-        <td class="mono">${o.cost}</td>
-        <td>${date}</td>
-        <td><span class="badge badge-${o.status}">${o.status}</span></td>
-        <td class="flex gap">
-          <button class="btn btn-sm btn-ghost" data-action="processing">تنفيذ</button>
-          <button class="btn btn-sm btn-primary" data-action="completed">إنهاء</button>
-          <button class="btn btn-sm btn-danger" data-action="rejected">رفض</button>
-        </td>
-      `;
-      tr.querySelectorAll("button[data-action]").forEach(btn => {
-        btn.onclick = () => updateOrderStatus(o.id, btn.dataset.action, btn);
-      });
-      body.appendChild(tr);
+      const done = o.status === "completed" || o.status === "rejected";
+      if (!done) open++;
+      const el = document.createElement("div");
+      el.className = "glass row-card";
+      el.innerHTML = `
+        <div class="rc-top"><b>${esc(o.serviceName)}</b><span class="badge badge-${esc(o.status)}">${ST[o.status] || esc(o.status)}</span></div>
+        <div class="rc-meta"><span>👤 ${esc(o.username || o.uid)}</span><span class="mono">⚡ ${esc(o.cost)}</span><span>${fmt(o.createdAt)}</span></div>
+        <div class="mono cp" data-copy style="direction:ltr; text-align:right;">${esc(o.submittedValue)} 📋</div>
+        ${done ? "" : `<div class="rc-act">
+          <button class="btn btn-sm btn-ghost mini" data-action="processing">تنفيذ</button>
+          <button class="btn btn-sm btn-primary mini" data-action="completed">إنهاء</button>
+          <button class="btn btn-sm btn-danger mini" data-action="rejected">رفض</button></div>`}`;
+      el.querySelector("[data-copy]").onclick = () => copyText(o.submittedValue);
+      el.querySelectorAll("button[data-action]").forEach(btn => btn.onclick = () => updateOrderStatus(o.id, btn.dataset.action, btn));
+      box.appendChild(el);
     });
+    setBadge("bdg-orders", open);
   });
 }
 
 // ------------------------------------------------------------
-// Editable service names (Custom Service 5-8 per category + Gmail list)
-// Stored at config/services — writable only by admins (Firestore rules)
+// تعديل الخدمات: اسم / سعر أي منتج، وإضافة منتج في أي قسم
+// Stored at config/services → { [category]: { [serviceId]: {name, cost, custom?, created?} } }
 // ------------------------------------------------------------
-const EDITABLE_SLOTS = {
-  whatsapp: ["wa_5", "wa_6", "wa_7", "wa_8"],
-  telegram: ["tg_5", "tg_6", "tg_7", "tg_8"]
+const CAT = {
+  whatsapp:  { l: "واتساب",   i: "🟢", s: [["wa_1","ح رقم واتساب",50],["wa_2","ك رقم واتساب",10],["wa_3","ك جروب واتساب",10],["wa_4","س رقم واتساب",10],["wa_5","ق تشغيل وتساب",10],["wa_6","رقم ف وتساب",10]] },
+  telegram:  { l: "تليجرام",  i: "🔵", s: [["tg_1","ح رقم تليجرام",50],["tg_2","ك رقم تليجرام",10],["tg_3","ك جروب تليجرام",10],["tg_4","س رقم تليجرام",10],["tg_5","ق تشغيل تلجرام",10],["tg_6","رقم ف تليجرام",10]] },
+  tiktok:    { l: "تيك توك",  i: "⚫", s: [["tt_1","ح حساب تيك توك",50],["tt_2","س حساب تيك توك",50]] },
+  facebook:  { l: "فيسبوك",   i: "🔷", s: [["fb_1","ح حساب فيسبوك",50],["fb_2","س حساب فيسبوك",50]] },
+  instagram: { l: "انستجرام", i: "🟣", s: [["ig_1","ح حساب انستجرام",50],["ig_2","س حساب انستجرام",50]] },
+  ade:       { l: "طلب مخصوص", i: "✉️", s: [] },
 };
+let svcCat = "whatsapp", svcCfg = {};
+const SVC_REF = () => doc(db, "config", "services");
 
 function listenServiceConfig() {
-  onSnapshot(doc(db, "config", "services"), snap => {
-    renderEditableServices(snap.exists() ? snap.data() : {});
+  onSnapshot(SVC_REF(), snap => { svcCfg = snap.exists() ? snap.data() : {}; renderServices(); });
+}
+
+async function saveSvc(cat, id, name, cost, extra = {}) {
+  name = name.trim(); cost = Number(cost);
+  if (!name || !(cost > 0)) { toast("اكتب اسم وسعر صحيح", "error"); return false; }
+  try {
+    await setDoc(SVC_REF(), { [cat]: { [id]: { name, cost, ...extra } } }, { merge: true });
+    toast("تم الحفظ ✅", "success");
+    return true;
+  } catch (e) { toast("تعذر الحفظ: " + (e.code || e.message), "error"); return false; }
+}
+
+function renderServices() {
+  const tabs = document.getElementById("svc-cats");
+  tabs.innerHTML = "";
+  Object.entries(CAT).forEach(([k, c]) => {
+    const b = document.createElement("button");
+    b.className = "btn btn-sm " + (k === svcCat ? "btn-primary" : "btn-ghost");
+    b.textContent = `${c.i} ${c.l}`;
+    b.onclick = () => { svcCat = k; renderServices(); };
+    tabs.appendChild(b);
   });
-}
 
-async function saveServiceOverride(category, serviceId, name, cost) {
-  const ref = doc(db, "config", "services");
-  const current = (await getDoc(ref)).data() || {};
-  current[category] = current[category] || {};
-  current[category][serviceId] = { name, cost: Number(cost) };
-  await setDoc(ref, current, { merge: true });
-}
-
-function renderEditableServices(cfg) {
-  const box = document.getElementById("editable-services");
+  const box = document.getElementById("svc-editor");
   box.innerHTML = "";
-  Object.entries(EDITABLE_SLOTS).forEach(([cat, ids]) => {
-    const group = document.createElement("div");
-    group.className = "glass";
-    group.style.cssText = "padding:1rem; margin-bottom:1rem;";
-    group.innerHTML = `<h3 class="mono" style="direction:ltr; font-size:1rem;">${cat}</h3>`;
-    ids.forEach(id => {
-      const existing = cfg[cat]?.[id] || {};
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex; gap:.5rem; margin-top:.6rem; align-items:center;";
-      row.innerHTML = `
-        <input type="text" class="mono" style="flex:2; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" placeholder="${id}" value="${existing.name || ""}">
-        <input type="number" style="flex:1; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" placeholder="النقاط" value="${existing.cost ?? 10}">
-        <button class="btn btn-sm btn-ghost save-slot">حفظ</button>
-      `;
-      const [nameInput, costInput] = row.querySelectorAll("input");
-      row.querySelector(".save-slot").onclick = async () => {
-        await saveServiceOverride(cat, id, nameInput.value.trim() || id, costInput.value);
-        toast("تم الحفظ", "success");
-      };
-      group.appendChild(row);
-    });
-    box.appendChild(group);
+  const ov = svcCfg[svcCat] || {};
+  const builtin = CAT[svcCat].s.map(([id, name, cost]) => ({ id, name: ov[id]?.name ?? name, cost: ov[id]?.cost ?? cost }));
+  const customs = Object.entries(ov).filter(([k, v]) => v && v.custom && !k.startsWith("__"))
+    .sort((a, b) => (a[1].created || 0) - (b[1].created || 0))
+    .map(([k, v]) => ({ id: k, name: v.name, cost: v.cost, custom: true, created: v.created }));
+
+  [...builtin, ...customs].forEach(it => {
+    const el = document.createElement("div");
+    el.className = "glass row-card";
+    el.innerHTML = `<div class="svc-row"><input class="sv-n" value="${esc(it.name)}" placeholder="اسم المنتج"><input class="sv-c" type="number" min="1" value="${esc(it.cost)}"><button class="btn btn-sm btn-ghost mini" data-save>💾 حفظ</button></div>
+      ${it.custom ? `<div class="rc-act"><button class="btn btn-sm btn-danger mini" data-del>🗑️ حذف المنتج</button></div>` : ""}`;
+    const n = el.querySelector(".sv-n"), c = el.querySelector(".sv-c");
+    el.querySelector("[data-save]").onclick = () =>
+      saveSvc(svcCat, it.id, n.value, c.value, it.custom ? { custom: true, created: it.created || Date.now() } : {});
+    const del = el.querySelector("[data-del]");
+    if (del) del.onclick = async () => {
+      if (!confirm(`حذف "${it.name}" نهائياً؟`)) return;
+      try { await updateDoc(SVC_REF(), { [`${svcCat}.${it.id}`]: deleteField() }); toast("تم الحذف", "success"); }
+      catch (e) { toast("تعذر الحذف: " + (e.code || e.message), "error"); }
+    };
+    box.appendChild(el);
   });
 
-  // Gmail: free-form editable list
-  const gmailBox = document.createElement("div");
-  gmailBox.className = "glass";
-  gmailBox.style.cssText = "padding:1rem;";
-  gmailBox.innerHTML = `<h3 class="mono" style="direction:ltr; font-size:1rem;">gmail (list)</h3><div id="gmail-rows"></div><button class="btn btn-sm btn-ghost" id="gmail-add-row">+ إضافة خدمة جيميل</button>`;
-  box.appendChild(gmailBox);
-
-  const gmailList = cfg.gmail?.__list || [];
-  const rowsBox = gmailBox.querySelector("#gmail-rows");
-  function renderGmailRows(list) {
-    rowsBox.innerHTML = "";
-    list.forEach((svc, idx) => {
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex; gap:.5rem; margin-top:.6rem;";
-      row.innerHTML = `
-        <input type="text" class="mono" style="flex:2; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" value="${svc.name || ""}" placeholder="اسم الخدمة">
-        <input type="number" style="flex:1; padding:.6em; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); color:var(--text)" value="${svc.cost ?? 10}">
-        <button class="btn btn-sm btn-danger">حذف</button>
-      `;
-      row.querySelector("button").onclick = async () => {
-        list.splice(idx, 1);
-        await persistGmailList(list);
-      };
-      const [nameI, costI] = row.querySelectorAll("input");
-      nameI.onchange = costI.onchange = async () => {
-        list[idx] = { id: svc.id || `gm_${Date.now()}_${idx}`, name: nameI.value, cost: Number(costI.value) };
-        await persistGmailList(list);
-      };
-      rowsBox.appendChild(row);
-    });
-  }
-  renderGmailRows(gmailList);
-  gmailBox.querySelector("#gmail-add-row").onclick = async () => {
-    gmailList.push({ id: `gm_${Date.now()}`, name: "خدمة جيميل جديدة", cost: 10 });
-    await persistGmailList(gmailList);
+  const add = document.createElement("div");
+  add.className = "glass row-card";
+  add.innerHTML = `<b>➕ إضافة منتج في ${esc(CAT[svcCat].l)}</b>
+    <div class="svc-row"><input class="sv-n" placeholder="اسم المنتج"><input class="sv-c" type="number" min="1" placeholder="النقاط"><button class="btn btn-sm btn-primary mini" data-add>إضافة</button></div>`;
+  add.querySelector("[data-add]").onclick = async () => {
+    const n = add.querySelector(".sv-n"), c = add.querySelector(".sv-c");
+    if (await saveSvc(svcCat, `cu_${Date.now()}`, n.value, c.value, { custom: true, created: Date.now() })) { n.value = ""; c.value = ""; }
   };
-}
-
-async function persistGmailList(list) {
-  const ref = doc(db, "config", "services");
-  const current = (await getDoc(ref)).data() || {};
-  current.gmail = current.gmail || {};
-  current.gmail.__list = list;
-  await setDoc(ref, current, { merge: true });
-  toast("تم تحديث قائمة جيميل", "success");
+  box.appendChild(add);
 }
 
 </script>
