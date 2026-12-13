@@ -604,14 +604,16 @@ function renderUsersList() {
     const el = document.createElement("div");
     el.className = "glass row-card";
     el.innerHTML = `
-      <div class="rc-top"><b class="cp" data-open>${esc(u.username)}${u.isAdmin ? " 🛡️" : ""}${u.disabled ? ' <span class="badge badge-rejected">ملغي</span>' : ""}</b>
+      <div class="rc-top"><b class="cp" data-open>${esc(u.username)}${u.isAdmin ? " 🛡️" : ""}</b>
         <span class="mono" style="color:var(--neon-green)">⚡${u.points || 0}</span></div>
+      ${u.isAdmin ? "" : `<div><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ غير مفعّل" : "✅ مفعّل"}</span></div>`}
       <div class="rc-act">
         <button class="btn btn-ghost btn-sm mini" data-open>➕ نقاط</button>
         <button class="btn btn-ghost btn-sm mini" data-msg>✉️ رسالة</button>
         <button class="btn btn-ghost btn-sm mini" data-copy>📋 ID</button>
-        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" data-ban>${u.disabled ? "تفعيل" : "🚫 إلغاء الحساب"}</button>`}
+        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" data-ban>${u.disabled ? "✅ تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
       </div>`;
+    if (u.disabled) el.style.opacity = ".65";
     el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
       const rb = document.getElementById("user-search-result");
       renderUserResult(u, rb);
@@ -620,7 +622,7 @@ function renderUsersList() {
     el.querySelector("[data-msg]").onclick = () => openMsg(u);
     el.querySelector("[data-copy]").onclick = () => copyText(u.id);
     const ban = el.querySelector("[data-ban]");
-    if (ban) ban.onclick = () => toggleBan(u);
+    if (ban) ban.onclick = async () => { if (await toggleBan(u)) renderUsersList(); };
     box.appendChild(el);
   });
 }
@@ -844,9 +846,10 @@ function renderUserResult(u, box) {
         <input type="text" id="points-reason-input">
       </div>
       <button class="btn btn-primary btn-block" id="add-points-btn">إضافة النقاط</button>
-      <div class="rc-act" style="margin-top:.8rem;">
+      ${u.isAdmin ? "" : `<div style="margin-top:.8rem;"><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ الحساب غير مفعّل" : "✅ الحساب مفعّل"}</span></div>`}
+      <div class="rc-act" style="margin-top:.5rem;">
         <button class="btn btn-ghost btn-sm mini" id="msg-user-btn">✉️ رسالة</button>
-        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" id="ban-user-btn">${u.disabled ? "إعادة تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
+        ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" id="ban-user-btn">${u.disabled ? "✅ تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
       </div>
       <button class="btn btn-ghost btn-block" style="margin-top:.6rem;" id="toggle-admin-btn">
         ${u.isAdmin ? "إزالة صلاحية الإدارة ❌" : "ترقية إلى إداري 🛡️"}
@@ -1012,12 +1015,14 @@ function listenAllOrders() {
 // Stored at config/services → { [category]: { [serviceId]: {name, cost, custom?, created?} } }
 // ------------------------------------------------------------
 const CAT = {
-  whatsapp:  { l: "واتساب",   i: "🟢", s: [["wa_1","ح رقم واتساب",50],["wa_2","ك رقم واتساب",10],["wa_3","ك جروب واتساب",10],["wa_4","س رقم واتساب",10],["wa_5","ق تشغيل وتساب",10],["wa_6","رقم ف وتساب",10]] },
-  telegram:  { l: "تليجرام",  i: "🔵", s: [["tg_1","ح رقم تليجرام",50],["tg_2","ك رقم تليجرام",10],["tg_3","ك جروب تليجرام",10],["tg_4","س رقم تليجرام",10],["tg_5","ق تشغيل تلجرام",10],["tg_6","رقم ف تليجرام",10]] },
-  tiktok:    { l: "تيك توك",  i: "⚫", s: [["tt_1","ح حساب تيك توك",50],["tt_2","س حساب تيك توك",50]] },
-  facebook:  { l: "فيسبوك",   i: "🔷", s: [["fb_1","ح حساب فيسبوك",50],["fb_2","س حساب فيسبوك",50]] },
-  instagram: { l: "انستجرام", i: "🟣", s: [["ig_1","ح حساب انستجرام",50],["ig_2","س حساب انستجرام",50]] },
-  ade:       { l: "طلب مخصوص", i: "✉️", s: [] },
+  whatsapp: { l: "WhatsApp", i: "🟢", s: [["wa_unban", "🔓 فك حظر رقم واتساب", 60], ["wa_chf", "متابعين قناة واتساب", 45], ["wa_chr", "ردود فعل قناة واتساب", 12], ["wa_chv", "مشاهدات رسائل القناة", 1], ["wa_grp", "أعضاء جروب واتساب", 80]] },
+  telegram: { l: "Telegram", i: "✈️", s: [["tg_m", "أعضاء قناة تليجرام", 40], ["tg_v", "مشاهدات منشورات", 1], ["tg_r", "ردود فعل", 10], ["tg_g", "أعضاء جروب تليجرام", 45]] },
+  tiktok: { l: "TikTok", i: "🎵", s: [["tt_f", "متابعين تيك توك", 40], ["tt_l", "لايكات", 15], ["tt_v", "مشاهدات", 1], ["tt_s", "حفظ (Saves)", 15], ["tt_sh", "مشاركات", 20], ["tt_r", "ريتش ووصول", 3], ["tt_c", "تعليقات", 250]] },
+  instagram: { l: "Instagram", i: "📸", s: [["ig_f", "متابعين انستجرام", 45], ["ig_l", "لايكات", 15], ["ig_v", "مشاهدات ريلز", 1], ["ig_s", "حفظ (Saves)", 15], ["ig_sh", "مشاركات", 20], ["ig_r", "ريتش وانطباعات", 3], ["ig_c", "تعليقات", 250]] },
+  facebook: { l: "Facebook", i: "👍", s: [["fb_f", "متابعين صفحة فيسبوك", 40], ["fb_pl", "لايكات صفحة", 40], ["fb_l", "لايكات بوست", 15], ["fb_v", "مشاهدات فيديو", 2], ["fb_sh", "مشاركات", 50], ["fb_r", "ريتش", 3], ["fb_c", "تعليقات", 250]] },
+  youtube: { l: "YouTube", i: "▶️", s: [["yt_v", "مشاهدات", 25], ["yt_l", "لايكات", 20], ["yt_s", "مشتركين", 600], ["yt_sh", "مشاركات", 20], ["yt_c", "تعليقات", 300]] },
+  twitter: { l: "X / Twitter", i: "𝕏", s: [["tw_f", "متابعين", 45], ["tw_l", "لايكات", 15], ["tw_rt", "ريتويت", 20], ["tw_v", "مشاهدات", 1], ["tw_b", "حفظ (Bookmarks)", 15], ["tw_r", "ريتش وظهور", 2]] },
+  ade: { l: "طلب مخصوص", i: "✉️", s: [] },
 };
 let svcCat = "whatsapp", svcCfg = {};
 const SVC_REF = () => doc(db, "config", "services");
@@ -1048,7 +1053,7 @@ function renderServices() {
   });
 
   const box = document.getElementById("svc-editor");
-  box.innerHTML = "";
+  box.innerHTML = `<p class="muted" style="font-size:.78rem; margin-bottom:.6rem;">💡 السعر = نقاط لكل 1000 (العميل بيكتب الكمية بنفسه). فك الحظر والمنتجات اللي بتضيفها سعرها ثابت.</p>`;
   const ov = svcCfg[svcCat] || {};
   const builtin = CAT[svcCat].s.map(([id, name, cost]) => ({ id, name: ov[id]?.name ?? name, cost: ov[id]?.cost ?? cost }));
   const customs = Object.entries(ov).filter(([k, v]) => v && v.custom && !k.startsWith("__"))
