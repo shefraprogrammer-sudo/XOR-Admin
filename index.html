@@ -311,6 +311,12 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
 .stat-card{padding:.7rem !important;} .stat-card .num{font-size:1.3rem !important;}
 .toast{min-width:0;}
 @media (max-width:640px){ .toast-stack{left:.6rem; right:.6rem; bottom:.8rem;} .toast{max-width:none; width:100%;} }
+
+.cm{max-width:82%; padding:.4rem .7rem; border-radius:12px; font-size:.85rem; line-height:1.5; word-break:break-word; white-space:pre-wrap;}
+.cm.me{align-self:flex-start; background:rgba(57,255,136,.14);}
+.cm.user{align-self:flex-end; background:var(--panel-2); border:1px solid var(--line);}
+.dot-new{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--red); margin-inline-start:.4rem;}
+.ellip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 </style>
 </head>
 <body>
@@ -351,6 +357,7 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
         <button class="tab" data-tab="users"><span class="ic">👥</span>العملاء</button>
         <button class="tab" data-tab="orders"><span class="ic">📦</span>الطلبات<i class="bdg hidden" id="bdg-orders">0</i></button>
         <button class="tab" data-tab="topups"><span class="ic">⚡</span>الشحن<i class="bdg hidden" id="bdg-topups">0</i></button>
+        <button class="tab" data-tab="chats"><span class="ic">💬</span>الدردشة<i class="bdg hidden" id="bdg-chats">0</i></button>
         <button class="tab" data-tab="services"><span class="ic">🛠️</span>الخدمات</button>
       </nav>
     </div>
@@ -391,6 +398,15 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
     <section class="panel" id="panel-services">
       <div class="filters" id="svc-cats"></div>
       <div id="svc-editor"></div>
+    </section>
+
+    <section class="panel" id="panel-chats">
+      <div id="chat-list"></div>
+      <div id="chat-room" class="hidden">
+        <div class="rc-top" style="margin-bottom:.6rem;"><button class="btn btn-ghost btn-sm mini" id="chat-back">← رجوع</button><b id="chat-room-name"></b></div>
+        <div class="glass chat-msgs" id="chat-msgs" style="height:55vh; overflow-y:auto; padding:.7rem; display:flex; flex-direction:column; gap:.4rem;"></div>
+        <form id="chat-form" class="flex gap" style="margin-top:.6rem;"><input id="chat-input" class="inp" style="flex:1;" maxlength="500" placeholder="اكتب ردك..." autocomplete="off"><button class="btn btn-primary btn-sm" type="submit">إرسال</button></form>
+      </div>
     </section>
 
     <footer>XØR Admin Console <span class="mono">// authorized personnel only</span></footer>
@@ -651,7 +667,75 @@ function initAdminApp() {
   listenAllOrders();
   listenServiceConfig();
   listenTopupRequests();
+  listenChats();
 }
+
+// ------------------------------------------------------------
+// دردشة العملاء  (chats/{uid} + chats/{uid}/messages)
+// ------------------------------------------------------------
+let chatsCache = [], chatUid = null, roomUnsub = null, firstChats = true;
+function listenChats() {
+  onSnapshot(query(collection(db, "chats"), orderBy("lastAt", "desc")), snap => {
+    chatsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!firstChats) snap.docChanges().forEach(c => {
+      const d = c.doc.data();
+      if (c.type !== "removed" && !c.doc.metadata.hasPendingWrites && d.lastFrom === "user" && d.adminUnread && chatUid !== c.doc.id)
+        toast(`💬 رسالة من ${d.username}: ${String(d.lastText || "").slice(0, 40)}`, "info");
+    });
+    firstChats = false;
+    setBadge("bdg-chats", chatsCache.filter(c => c.adminUnread).length);
+    renderChatList();
+  }, () => {});
+}
+function renderChatList() {
+  const box = document.getElementById("chat-list");
+  box.innerHTML = chatsCache.length ? "" : `<p class="muted text-center">لا توجد محادثات بعد</p>`;
+  chatsCache.forEach(c => {
+    const el = document.createElement("div");
+    el.className = "glass row-card cp";
+    el.innerHTML = `<div class="rc-top"><b>${esc(c.username)}${c.adminUnread ? '<span class="dot-new"></span>' : ""}</b><span class="rc-meta">${fmt(c.lastAt)}</span></div>
+      <div class="rc-meta ellip">${c.lastFrom === "admin" ? "أنت: " : ""}${esc(c.lastText)}</div>`;
+    el.onclick = () => openRoom(c);
+    box.appendChild(el);
+  });
+}
+function openRoom(c) {
+  chatUid = c.id;
+  document.getElementById("chat-list").classList.add("hidden");
+  document.getElementById("chat-room").classList.remove("hidden");
+  document.getElementById("chat-room-name").textContent = c.username;
+  if (roomUnsub) roomUnsub();
+  roomUnsub = onSnapshot(query(collection(db, "chats", c.id, "messages"), orderBy("createdAt", "desc"), qlimit(100)), snap => {
+    const box = document.getElementById("chat-msgs");
+    box.innerHTML = "";
+    snap.docs.map(d => d.data()).reverse().forEach(m => {
+      const d = document.createElement("div");
+      d.className = "cm " + (m.from === "admin" ? "me" : "user");
+      d.textContent = m.text;
+      box.appendChild(d);
+    });
+    box.scrollTop = box.scrollHeight;
+    if (chatsCache.find(x => x.id === chatUid)?.adminUnread)
+      setDoc(doc(db, "chats", chatUid), { adminUnread: false }, { merge: true }).catch(() => {});
+  });
+}
+document.getElementById("chat-back").onclick = () => {
+  if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+  chatUid = null;
+  document.getElementById("chat-room").classList.add("hidden");
+  document.getElementById("chat-list").classList.remove("hidden");
+};
+document.getElementById("chat-form").onsubmit = async e => {
+  e.preventDefault();
+  const input = document.getElementById("chat-input");
+  const text = input.value.trim().slice(0, 500);
+  if (!text || !chatUid) return;
+  input.value = "";
+  try {
+    await setDoc(doc(collection(db, "chats", chatUid, "messages")), { from: "admin", text, uid: chatUid, createdAt: serverTimestamp() });
+    await setDoc(doc(db, "chats", chatUid), { lastText: text, lastFrom: "admin", lastAt: serverTimestamp(), adminUnread: false }, { merge: true });
+  } catch (err) { toast("تعذر الإرسال: " + (err.code || err.message), "error"); input.value = text; }
+};
 
 // ------------------------------------------------------------
 // طلبات شحن النقاط (أيقونة + عدّاد الجديد)
