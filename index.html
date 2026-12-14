@@ -683,7 +683,8 @@ function renderUsersList() {
       ${u.isAdmin ? "" : `<div><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ غير مفعّل" : "✅ مفعّل"}</span>${isNew(u) ? ' <span class="badge badge-pending">🆕 جديد</span>' : ""}</div>`}
       <div class="rc-act">
         <button class="btn btn-ghost btn-sm mini" data-open>➕ نقاط</button>
-        <button class="btn btn-ghost btn-sm mini" data-msg>✉️ رسالة</button>
+        <button class="btn btn-primary btn-sm mini" data-chat>💬 دردشة</button>
+        <button class="btn btn-ghost btn-sm mini" data-msg>✉️ إشعار</button>
         <button class="btn btn-ghost btn-sm mini" data-copy>📋 ID</button>
         ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" data-ban>${u.disabled ? "✅ تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
       </div>`;
@@ -694,6 +695,7 @@ function renderUsersList() {
       rb.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     el.querySelector("[data-msg]").onclick = () => openMsg(u);
+    el.querySelector("[data-chat]").onclick = () => startChat(u);
     el.querySelector("[data-copy]").onclick = () => copyText(u.id);
     const ban = el.querySelector("[data-ban]");
     if (ban) ban.onclick = async () => { if (await toggleBan(u)) renderUsersList(); };
@@ -762,7 +764,7 @@ function initAdminApp() {
 // ------------------------------------------------------------
 // دردشة العملاء  (chats/{uid} + chats/{uid}/messages)
 // ------------------------------------------------------------
-let chatsCache = [], chatUid = null, roomUnsub = null, firstChats = true;
+let chatsCache = [], chatUid = null, chatUsername = "", roomUnsub = null, firstChats = true;
 function listenChats() {
   onSnapshot(query(collection(db, "chats"), orderBy("lastAt", "desc")), snap => {
     chatsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -788,8 +790,14 @@ function renderChatList() {
     box.appendChild(el);
   });
 }
+// ابدأ دردشة مع أي عميل (حتى لو مفيش محادثة قبل كده)
+function startChat(u) {
+  document.querySelector('.tab[data-tab="chats"]').click();
+  openRoom({ id: u.id, username: u.username });
+  setTimeout(() => document.getElementById("chat-input").focus(), 50);
+}
 function openRoom(c) {
-  chatUid = c.id;
+  chatUid = c.id; chatUsername = c.username || "";
   document.getElementById("chat-list").classList.add("hidden");
   document.getElementById("chat-room").classList.remove("hidden");
   document.getElementById("chat-room-name").textContent = c.username;
@@ -822,7 +830,7 @@ document.getElementById("chat-form").onsubmit = async e => {
   input.value = "";
   try {
     await setDoc(doc(collection(db, "chats", chatUid, "messages")), { from: "admin", text, uid: chatUid, createdAt: serverTimestamp() });
-    await setDoc(doc(db, "chats", chatUid), { lastText: text, lastFrom: "admin", lastAt: serverTimestamp(), adminUnread: false }, { merge: true });
+    await setDoc(doc(db, "chats", chatUid), { uid: chatUid, username: chatUsername, lastText: text, lastFrom: "admin", lastAt: serverTimestamp(), adminUnread: false }, { merge: true });
   } catch (err) { toast("تعذر الإرسال: " + (err.code || err.message), "error"); input.value = text; }
 };
 
@@ -935,7 +943,8 @@ function renderUserResult(u, box) {
       <button class="btn btn-primary btn-block" id="add-points-btn">إضافة النقاط</button>
       ${u.isAdmin ? "" : `<div style="margin-top:.8rem;"><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ الحساب غير مفعّل" : "✅ الحساب مفعّل"}</span></div>`}
       <div class="rc-act" style="margin-top:.5rem;">
-        <button class="btn btn-ghost btn-sm mini" id="msg-user-btn">✉️ رسالة</button>
+        <button class="btn btn-primary btn-sm mini" id="chat-user-btn">💬 دردشة</button>
+        <button class="btn btn-ghost btn-sm mini" id="msg-user-btn">✉️ إشعار</button>
         ${u.isAdmin ? "" : `<button class="btn btn-sm mini ${u.disabled ? "btn-primary" : "btn-danger"}" id="ban-user-btn">${u.disabled ? "✅ تفعيل الحساب" : "🚫 إلغاء الحساب"}</button>`}
       </div>
       <button class="btn btn-ghost btn-block" style="margin-top:.6rem;" id="toggle-admin-btn">
@@ -945,6 +954,7 @@ function renderUserResult(u, box) {
   `;
 
   document.getElementById("msg-user-btn").onclick = () => openMsg(u);
+  document.getElementById("chat-user-btn").onclick = () => startChat(u);
   const banBtn = document.getElementById("ban-user-btn");
   if (banBtn) banBtn.onclick = async () => { if (await toggleBan(u)) renderUserResult(u, box); };
 
