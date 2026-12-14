@@ -350,11 +350,11 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
     <div class="sticky-head">
       <header class="topbar">
         <div class="brand"><span class="dot"></span><span class="brand-text mono">XØR ADMIN</span></div>
-        <button class="btn btn-danger btn-sm mini" id="admin-logout-btn">خروج</button>
+        <span style="display:flex; gap:.4rem;"><button class="btn btn-ghost btn-sm mini" id="alert-btn">🔕 تنبيهات</button><button class="btn btn-danger btn-sm mini" id="admin-logout-btn">خروج</button></span>
       </header>
       <nav class="tabs" id="tabs">
         <button class="tab active" data-tab="overview"><span class="ic">📊</span>عامة</button>
-        <button class="tab" data-tab="users"><span class="ic">👥</span>العملاء</button>
+        <button class="tab" data-tab="users"><span class="ic">👥</span>العملاء<i class="bdg hidden" id="bdg-users">0</i></button>
         <button class="tab" data-tab="orders"><span class="ic">📦</span>الطلبات<i class="bdg hidden" id="bdg-orders">0</i></button>
         <button class="tab" data-tab="topups"><span class="ic">⚡</span>الشحن<i class="bdg hidden" id="bdg-topups">0</i></button>
         <button class="tab" data-tab="chats"><span class="ic">💬</span>الدردشة<i class="bdg hidden" id="bdg-chats">0</i></button>
@@ -382,10 +382,20 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
         <button class="btn btn-primary btn-sm" type="submit">بحث</button>
       </form>
       <div id="user-search-result"></div>
-      <div id="users-list" style="margin-top:.8rem;"></div>
+      <div class="filters" style="margin-top:.8rem;">
+        <button class="btn btn-sm btn-primary" id="uf-new">🆕 جدد (0)</button>
+        <button class="btn btn-sm btn-ghost" id="uf-all">الكل (0)</button>
+      </div>
+      <div id="users-list"></div>
     </section>
 
-    <section class="panel" id="panel-orders"><div id="admin-orders-list"></div></section>
+    <section class="panel" id="panel-orders">
+      <div class="filters">
+        <button class="btn btn-sm btn-primary" id="of-new">🆕 الجديدة (0)</button>
+        <button class="btn btn-sm btn-ghost" id="of-all">الكل (0)</button>
+      </div>
+      <div id="admin-orders-list"></div>
+    </section>
 
     <section class="panel" id="panel-topups">
       <div class="filters">
@@ -529,7 +539,56 @@ function showLoginGate() {
 // Overview stats + recent activity (live)
 // ------------------------------------------------------------
 let initialized = false;
-let usersCache = [];
+let usersCache = [], userFilter = null, firstUsers = true;
+
+// ---------- تنبيهات الأدمن: صوت + اهتزاز + إشعار المتصفح + عنوان التبويب ----------
+let audioCtx = null, unseenAlerts = 0;
+const titleBase = document.title;
+let alertsOn = false;
+try { alertsOn = localStorage.getItem("xor_admin_alerts") === "1"; } catch (e) {}
+function getCtx() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {}
+  return audioCtx;
+}
+function beep() {
+  const c = getCtx(); if (!c) return;
+  [[880, 0], [1175, .17], [1568, .34]].forEach(([f, t]) => {
+    const o = c.createOscillator(), g = c.createGain(), st = c.currentTime + t;
+    o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.4, st + .02); g.gain.exponentialRampToValueAtTime(0.0001, st + .3);
+    o.start(st); o.stop(st + .32);
+  });
+}
+function alertAdmin(title, body = "") {
+  toast(body ? `${title}: ${body}` : title, "info");
+  if (!alertsOn) return;
+  beep();
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+  if (document.hidden) {
+    unseenAlerts++; document.title = `(${unseenAlerts}) 🔔 ${title}`;
+    if (window.Notification && Notification.permission === "granted") {
+      try { new Notification(title, { body, icon: "logo.png", tag: "xor-admin" }); } catch (e) {}
+    }
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseenAlerts = 0; document.title = titleBase; } });
+document.addEventListener("pointerdown", () => { if (alertsOn) getCtx(); }, { once: true });
+function paintAlertBtn() {
+  const b = document.getElementById("alert-btn");
+  b.textContent = alertsOn ? "🔔 شغّالة" : "🔕 تنبيهات";
+  b.className = "btn btn-sm mini " + (alertsOn ? "btn-primary" : "btn-ghost");
+}
+document.getElementById("alert-btn").onclick = async () => {
+  alertsOn = !alertsOn;
+  try { localStorage.setItem("xor_admin_alerts", alertsOn ? "1" : "0"); } catch (e) {}
+  if (alertsOn) {
+    beep();
+    if (window.Notification && Notification.permission === "default") { try { await Notification.requestPermission(); } catch (e) {} }
+    toast("تم تفعيل التنبيهات 🔔 سيبها مفتوحة في الخلفية", "success");
+  }
+  paintAlertBtn();
+};
+paintAlertBtn();
 
 // ---------- helpers ----------
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -596,17 +655,25 @@ function renderUsersList() {
   const box = document.getElementById("users-list");
   if (!box) return;
   const q = document.getElementById("user-search-input").value.replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, "").trim().toLowerCase();
+  const isNew = u => !u.isAdmin && !u.adminSeen;
+  const newCount = usersCache.filter(isNew).length;
+  if (userFilter === null) userFilter = newCount ? "new" : "all";
+  setBadge("bdg-users", newCount);
+  document.getElementById("uf-new").textContent = `🆕 جدد (${newCount})`;
+  document.getElementById("uf-all").textContent = `الكل (${usersCache.length})`;
+  document.getElementById("uf-new").className = "btn btn-sm " + (userFilter === "new" ? "btn-primary" : "btn-ghost");
+  document.getElementById("uf-all").className = "btn btn-sm " + (userFilter === "all" ? "btn-primary" : "btn-ghost");
   const list = usersCache
-    .filter(u => !q || (u.username || "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q))
-    .sort((a, b) => (a.username || "").localeCompare(b.username || ""));
-  box.innerHTML = list.length ? "" : `<p class="muted text-center">لا يوجد مستخدمين</p>`;
+    .filter(u => q ? ((u.username || "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q)) : (userFilter === "new" ? isNew(u) : true))
+    .sort((a, b) => (isNew(b) - isNew(a)) || (a.username || "").localeCompare(b.username || ""));
+  box.innerHTML = list.length ? "" : `<p class="muted text-center">${userFilter === "new" && !q ? "لا يوجد عملاء جدد 🎉" : "لا يوجد مستخدمين"}</p>`;
   list.forEach(u => {
     const el = document.createElement("div");
     el.className = "glass row-card";
     el.innerHTML = `
       <div class="rc-top"><b class="cp" data-open>${esc(u.username)}${u.isAdmin ? " 🛡️" : ""}</b>
         <span class="mono" style="color:var(--neon-green)">⚡${u.points || 0}</span></div>
-      ${u.isAdmin ? "" : `<div><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ غير مفعّل" : "✅ مفعّل"}</span></div>`}
+      ${u.isAdmin ? "" : `<div><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ غير مفعّل" : "✅ مفعّل"}</span>${isNew(u) ? ' <span class="badge badge-pending">🆕 جديد</span>' : ""}</div>`}
       <div class="rc-act">
         <button class="btn btn-ghost btn-sm mini" data-open>➕ نقاط</button>
         <button class="btn btn-ghost btn-sm mini" data-msg>✉️ رسالة</button>
@@ -627,6 +694,15 @@ function renderUsersList() {
   });
 }
 document.getElementById("user-search-input").addEventListener("input", renderUsersList);
+document.getElementById("uf-new").onclick = () => { userFilter = "new"; renderUsersList(); };
+document.getElementById("uf-all").onclick = async () => {
+  userFilter = "all";
+  // اللي شفته بيتشال من "جدد"
+  const fresh = usersCache.filter(u => !u.isAdmin && !u.adminSeen);
+  fresh.forEach(u => { u.adminSeen = true; });
+  renderUsersList();
+  await Promise.all(fresh.map(u => setDoc(doc(db, "users", u.id), { adminSeen: true }, { merge: true }).catch(() => {})));
+};
 function initAdminApp() {
   if (initialized) return;
   initialized = true;
@@ -636,6 +712,10 @@ function initAdminApp() {
     snap.forEach(d => totalPoints += (d.data().points || 0));
     document.getElementById("stat-users").textContent = snap.size;
     usersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!firstUsers) snap.docChanges().forEach(c => {
+      if (c.type === "added" && !c.doc.metadata.hasPendingWrites) alertAdmin("👤 عميل جديد", c.doc.data().username || "");
+    });
+    firstUsers = false;
     renderUsersList();
     document.getElementById("stat-points-issued").textContent = totalPoints;
   });
@@ -681,8 +761,8 @@ function listenChats() {
     chatsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!firstChats) snap.docChanges().forEach(c => {
       const d = c.doc.data();
-      if (c.type !== "removed" && !c.doc.metadata.hasPendingWrites && d.lastFrom === "user" && d.adminUnread && chatUid !== c.doc.id)
-        toast(`💬 رسالة من ${d.username}: ${String(d.lastText || "").slice(0, 40)}`, "info");
+      if (c.type !== "removed" && !c.doc.metadata.hasPendingWrites && d.lastFrom === "user" && d.adminUnread && (chatUid !== c.doc.id || document.hidden))
+        alertAdmin(`💬 رسالة من ${d.username}`, String(d.lastText || "").slice(0, 60));
     });
     firstChats = false;
     setBadge("bdg-chats", chatsCache.filter(c => c.adminUnread).length);
@@ -748,7 +828,7 @@ function listenTopupRequests() {
     topupCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!firstTopup) snap.docChanges().forEach(c => {
       if (c.type === "added" && !c.doc.metadata.hasPendingWrites)
-        toast(`⚡ طلب شحن جديد: ${c.doc.data().username} — ${c.doc.data().amount} نقطة`, "info");
+        alertAdmin("⚡ طلب شحن جديد", `${c.doc.data().username} — ${c.doc.data().amount} نقطة`);
     });
     firstTopup = false;
     renderTopups();
@@ -977,38 +1057,48 @@ async function updateOrderStatus(orderId, newStatus, btn) {
 // Orders management (live, all orders) — كروت مناسبة للهاتف
 // ------------------------------------------------------------
 const ST = { pending: "قيد الانتظار", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-let firstOrders = true;
+let firstOrders = true, ordersCache = [], orderFilter = "new";
 function listenAllOrders() {
   onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap => {
     if (!firstOrders) snap.docChanges().forEach(c => {
       if (c.type === "added" && !c.doc.metadata.hasPendingWrites)
-        toast(`📦 طلب جديد: ${c.doc.data().serviceName} — ${c.doc.data().username || ""}`, "info");
+        alertAdmin("📦 طلب جديد", `${c.doc.data().serviceName} — ${c.doc.data().username || ""}`);
     });
     firstOrders = false;
-    const box = document.getElementById("admin-orders-list");
-    box.innerHTML = snap.size ? "" : `<p class="muted text-center">لا توجد طلبات بعد</p>`;
-    let open = 0;
-    snap.forEach(d => {
-      const o = { id: d.id, ...d.data() };
-      const done = o.status === "completed" || o.status === "rejected";
-      if (!done) open++;
-      const el = document.createElement("div");
-      el.className = "glass row-card";
-      el.innerHTML = `
-        <div class="rc-top"><b>${esc(o.serviceName)}</b><span class="badge badge-${esc(o.status)}">${ST[o.status] || esc(o.status)}</span></div>
-        <div class="rc-meta"><span>👤 ${esc(o.username || o.uid)}</span><span class="mono">⚡ ${esc(o.cost)}</span><span>${fmt(o.createdAt)}</span></div>
-        <div class="mono cp" data-copy style="direction:ltr; text-align:right;">${esc(o.submittedValue)} 📋</div>
-        ${done ? "" : `<div class="rc-act">
-          <button class="btn btn-sm btn-ghost mini" data-action="processing">تنفيذ</button>
-          <button class="btn btn-sm btn-primary mini" data-action="completed">إنهاء</button>
-          <button class="btn btn-sm btn-danger mini" data-action="rejected">رفض</button></div>`}`;
-      el.querySelector("[data-copy]").onclick = () => copyText(o.submittedValue);
-      el.querySelectorAll("button[data-action]").forEach(btn => btn.onclick = () => updateOrderStatus(o.id, btn.dataset.action, btn));
-      box.appendChild(el);
-    });
-    setBadge("bdg-orders", open);
+    ordersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderOrders();
   });
 }
+function renderOrders() {
+  const isOpen = o => o.status !== "completed" && o.status !== "rejected";
+  const open = ordersCache.filter(isOpen);
+  setBadge("bdg-orders", open.length);
+  document.getElementById("of-new").textContent = `🆕 الجديدة (${open.length})`;
+  document.getElementById("of-all").textContent = `الكل (${ordersCache.length})`;
+  document.getElementById("of-new").className = "btn btn-sm " + (orderFilter === "new" ? "btn-primary" : "btn-ghost");
+  document.getElementById("of-all").className = "btn btn-sm " + (orderFilter === "all" ? "btn-primary" : "btn-ghost");
+  const list = orderFilter === "new" ? open : ordersCache;
+  const box = document.getElementById("admin-orders-list");
+  box.innerHTML = list.length ? "" : `<p class="muted text-center">${orderFilter === "new" ? "لا توجد طلبات جديدة 🎉" : "لا توجد طلبات بعد"}</p>`;
+  list.forEach(o => {
+    const done = !isOpen(o);
+    const el = document.createElement("div");
+    el.className = "glass row-card";
+    el.innerHTML = `
+      <div class="rc-top"><b>${esc(o.serviceName)}</b><span class="badge badge-${esc(o.status)}">${ST[o.status] || esc(o.status)}</span></div>
+      <div class="rc-meta"><span>👤 ${esc(o.username || o.uid)}</span><span class="mono">⚡ ${esc(o.cost)}</span><span>${fmt(o.createdAt)}</span></div>
+      <div class="mono cp" data-copy style="direction:ltr; text-align:right;">${esc(o.submittedValue)} 📋</div>
+      ${done ? "" : `<div class="rc-act">
+        <button class="btn btn-sm btn-ghost mini" data-action="processing">تنفيذ</button>
+        <button class="btn btn-sm btn-primary mini" data-action="completed">إنهاء</button>
+        <button class="btn btn-sm btn-danger mini" data-action="rejected">رفض</button></div>`}`;
+    el.querySelector("[data-copy]").onclick = () => copyText(o.submittedValue);
+    el.querySelectorAll("button[data-action]").forEach(btn => btn.onclick = () => updateOrderStatus(o.id, btn.dataset.action, btn));
+    box.appendChild(el);
+  });
+}
+document.getElementById("of-new").onclick = () => { orderFilter = "new"; renderOrders(); };
+document.getElementById("of-all").onclick = () => { orderFilter = "all"; renderOrders(); };
 
 // ------------------------------------------------------------
 // تعديل الخدمات: اسم / سعر أي منتج، وإضافة منتج في أي قسم
