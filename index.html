@@ -363,6 +363,13 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
     </div>
 
     <section class="panel active" id="panel-overview">
+      <div class="glass row-card" style="margin-bottom:1rem;">
+        <b>📱 تنبيهات على الموبايل (حتى لو الموقع مقفول)</b>
+        <div class="muted" style="font-size:.8rem; line-height:1.7;">1) نزّل تطبيق <b>ntfy</b> (مجاني) من Google Play أو App Store.<br>2) افتحه ← <b>+</b> ← اشترك في الموضوع ده:</div>
+        <div class="id-chip cp" id="ntfy-topic" style="direction:ltr; text-align:left;">xor-ca308395c8ff459f6a71 📋</div>
+        <div class="rc-act"><a class="btn btn-sm btn-primary mini" href="https://ntfy.sh/xor-ca308395c8ff459f6a71" target="_blank" rel="noopener">فتح في المتصفح</a></div>
+        <div class="muted" style="font-size:.75rem;">على الأندرويد فعّل للتطبيق "بدون قيود البطارية" عشان الإشعار يوصل دايماً.</div>
+      </div>
       <div class="stat-grid">
         <div class="stat-card glass"><div class="num" id="stat-users">0</div><div class="lbl">المستخدمين</div></div>
         <div class="stat-card glass"><div class="num" id="stat-orders">0</div><div class="lbl">إجمالي الطلبات</div></div>
@@ -1178,6 +1185,7 @@ function renderServices() {
   box.appendChild(add);
 }
 
+document.getElementById("ntfy-topic").onclick = () => copyText(document.getElementById("ntfy-topic").textContent.replace("📋", "").trim());
 </script>
 </body>
 </html>
