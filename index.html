@@ -367,7 +367,7 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
         <b>📱 تنبيهات على الموبايل (حتى لو الموقع مقفول)</b>
         <div class="muted" style="font-size:.8rem; line-height:1.7;">1) نزّل تطبيق <b>ntfy</b> (مجاني) من Google Play أو App Store.<br>2) افتحه ← <b>+</b> ← اشترك في الموضوع ده:</div>
         <div class="id-chip cp" id="ntfy-topic" style="direction:ltr; text-align:left;">xor-ca308395c8ff459f6a71 📋</div>
-        <div class="rc-act"><a class="btn btn-sm btn-primary mini" href="https://ntfy.sh/xor-ca308395c8ff459f6a71" target="_blank" rel="noopener">فتح في المتصفح</a></div>
+        <div class="rc-act"><button class="btn btn-sm btn-primary mini" id="ntfy-test" type="button">🔔 جرّب إشعار</button><a class="btn btn-sm btn-ghost mini" href="https://ntfy.sh/xor-ca308395c8ff459f6a71" target="_blank" rel="noopener">فتح في المتصفح</a></div>
         <div class="muted" style="font-size:.75rem;">على الأندرويد فعّل للتطبيق "بدون قيود البطارية" عشان الإشعار يوصل دايماً.</div>
       </div>
       <div class="stat-grid">
@@ -1185,6 +1185,11 @@ function renderServices() {
   box.appendChild(add);
 }
 
+document.getElementById("ntfy-test").onclick = () => {
+  const q = new URLSearchParams({ title: "🔔 تجربة XØR", message: "لو وصلتك الرسالة دي يبقى التنبيهات شغالة ✅", priority: "4", tags: "bell" });
+  new Image().src = `https://ntfy.sh/xor-ca308395c8ff459f6a71/publish?${q.toString()}`;
+  toast("اتبعت إشعار تجريبي — بص على موبايلك", "success");
+};
 document.getElementById("ntfy-topic").onclick = () => copyText(document.getElementById("ntfy-topic").textContent.replace("📋", "").trim());
 </script>
 </body>
