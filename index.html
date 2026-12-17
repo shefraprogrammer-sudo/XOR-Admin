@@ -317,6 +317,9 @@ footer .mono{display:block; margin-top:.4em; opacity:.6;}
 .cm.user{align-self:flex-end; background:var(--panel-2); border:1px solid var(--line);}
 .dot-new{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--red); margin-inline-start:.4rem;}
 .ellip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.cm .meta{display:flex; justify-content:flex-end; gap:.35rem; direction:ltr; font-size:.66rem; opacity:.65; margin-top:.1rem;}
+.cm .tick{letter-spacing:-.25em; padding-inline-end:.25em; font-weight:700;}
+.cm .tick.read{color:#34b7f1;}
 </style>
 </head>
 <body>
@@ -749,7 +752,7 @@ function initAdminApp() {
       snap.forEach(d => {
         const t = d.data();
         const li = document.createElement("li");
-        li.innerHTML = `<span class="mono">+${t.amount}</span> → ${t.username || t.uid} <span class="muted">(${t.reason || "—"})</span>`;
+        li.innerHTML = `<span class="mono">${t.amount > 0 ? "+" : ""}${t.amount}</span> → ${t.username || t.uid} <span class="muted">(${t.reason || "—"})</span>`;
         list.appendChild(li);
       });
     }
@@ -764,16 +767,72 @@ function initAdminApp() {
 // ------------------------------------------------------------
 // دردشة العملاء  (chats/{uid} + chats/{uid}/messages)
 // ------------------------------------------------------------
+const msOf = t => t?.toMillis ? t.toMillis() : 0;
+// وقت الرسالة + علامة الحالة (للرسائل اللي أنا بعتها بس)
+function msgMeta(m, mine, deliveredAt, readAt) {
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  const t = m.createdAt?.toDate ? m.createdAt.toDate() : new Date();
+  meta.textContent = t.toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+  if (mine) {
+    const at = msOf(m.createdAt), k = document.createElement("span");
+    const read = at && msOf(readAt) >= at, got = read || (at && msOf(deliveredAt) >= at);
+    k.className = "tick" + (read ? " read" : "");
+    k.textContent = m.pending ? "🕓" : got ? "✓✓" : "✓";
+    meta.appendChild(k);
+  }
+  return meta;
+}
+let roomMsgs = [];
+const acked = {}, alerted = {};
+function renderRoom(scroll) {
+  const box = document.getElementById("chat-msgs");
+  const c = chatsCache.find(x => x.id === chatUid) || {};
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = "";
+  roomMsgs.forEach(m => {
+    const d = document.createElement("div");
+    d.className = "cm " + (m.from === "admin" ? "me" : "user");
+    d.textContent = m.text;
+    d.appendChild(msgMeta(m, m.from === "admin", c.userDeliveredAt, c.userReadAt));
+    box.appendChild(d);
+  });
+  if (scroll || atEnd) box.scrollTop = box.scrollHeight;
+}
+// الأدمن شاف الرسائل (الشات مفتوح والصفحة ظاهرة)
+function markRead() {
+  if (!chatUid || document.hidden || !document.getElementById("panel-chats").offsetParent) return;
+  const last = [...roomMsgs].reverse().find(m => m.from === "user");
+  if (!last) return;
+  const c = chatsCache.find(x => x.id === chatUid);
+  const at = msOf(last.createdAt);
+  if (!c?.adminUnread && msOf(c?.adminReadAt) >= at) return;
+  if (acked["r" + chatUid] === at) return;
+  acked["r" + chatUid] = at;
+  setDoc(doc(db, "chats", chatUid), { adminUnread: false, adminDeliveredAt: serverTimestamp(), adminReadAt: serverTimestamp() }, { merge: true })
+    .catch(() => { delete acked["r" + chatUid]; });
+}
+document.addEventListener("visibilitychange", markRead);
 let chatsCache = [], chatUid = null, chatUsername = "", roomUnsub = null, firstChats = true;
 function listenChats() {
   onSnapshot(query(collection(db, "chats"), orderBy("lastAt", "desc")), snap => {
     chatsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!firstChats) snap.docChanges().forEach(c => {
       const d = c.doc.data();
-      if (c.type !== "removed" && !c.doc.metadata.hasPendingWrites && d.lastFrom === "user" && d.adminUnread && (chatUid !== c.doc.id || document.hidden))
+      if (c.type !== "removed" && !c.doc.metadata.hasPendingWrites && d.lastFrom === "user" && d.adminUnread && (chatUid !== c.doc.id || document.hidden) && alerted[c.doc.id] !== msOf(d.lastAt)) {
+        alerted[c.doc.id] = msOf(d.lastAt);
         alertAdmin(`💬 رسالة من ${d.username}`, String(d.lastText || "").slice(0, 60));
+      }
     });
     firstChats = false;
+    // استلام: لوحة الأدمن مفتوحة ومتصلة حتى لو الشات مقفول
+    chatsCache.forEach(c => {
+      const at = msOf(c.lastAt);
+      if (c.lastFrom !== "user" || !at || msOf(c.adminDeliveredAt) >= at || acked[c.id] === at) return;
+      acked[c.id] = at;
+      setDoc(doc(db, "chats", c.id), { adminDeliveredAt: serverTimestamp() }, { merge: true }).catch(() => {});
+    });
+    if (chatUid) renderRoom();
     setBadge("bdg-chats", chatsCache.filter(c => c.adminUnread).length);
     renderChatList();
   }, () => {});
@@ -802,18 +861,11 @@ function openRoom(c) {
   document.getElementById("chat-room").classList.remove("hidden");
   document.getElementById("chat-room-name").textContent = c.username;
   if (roomUnsub) roomUnsub();
-  roomUnsub = onSnapshot(query(collection(db, "chats", c.id, "messages"), orderBy("createdAt", "desc"), qlimit(100)), snap => {
-    const box = document.getElementById("chat-msgs");
-    box.innerHTML = "";
-    snap.docs.map(d => d.data()).reverse().forEach(m => {
-      const d = document.createElement("div");
-      d.className = "cm " + (m.from === "admin" ? "me" : "user");
-      d.textContent = m.text;
-      box.appendChild(d);
-    });
-    box.scrollTop = box.scrollHeight;
-    if (chatsCache.find(x => x.id === chatUid)?.adminUnread)
-      setDoc(doc(db, "chats", chatUid), { adminUnread: false }, { merge: true }).catch(() => {});
+  roomMsgs = [];
+  roomUnsub = onSnapshot(query(collection(db, "chats", c.id, "messages"), orderBy("createdAt", "desc"), qlimit(100)), { includeMetadataChanges: true }, snap => {
+    roomMsgs = snap.docs.map(d => ({ ...d.data(), pending: d.metadata.hasPendingWrites })).reverse();
+    renderRoom(true);
+    markRead();
   });
 }
 document.getElementById("chat-back").onclick = () => {
@@ -933,7 +985,7 @@ function renderUserResult(u, box) {
       <div class="flex-between"><span class="muted">الرصيد الحالي</span><span class="mono" id="target-points" style="color:var(--neon-green)">${u.points}</span></div>
       <div class="flex-between"><span class="muted">إجمالي الطلبات</span><span id="target-order-count">—</span></div>
       <div class="field" style="margin-top:1rem;">
-        <label>قيمة النقاط المضافة</label>
+        <label>قيمة النقاط</label>
         <input type="number" id="points-amount-input" min="1" step="1" class="mono">
       </div>
       <div class="field">
@@ -941,6 +993,7 @@ function renderUserResult(u, box) {
         <input type="text" id="points-reason-input">
       </div>
       <button class="btn btn-primary btn-block" id="add-points-btn">إضافة النقاط</button>
+      <button class="btn btn-danger btn-block" style="margin-top:.5rem;" id="sub-points-btn">خصم النقاط ➖</button>
       ${u.isAdmin ? "" : `<div style="margin-top:.8rem;"><span class="badge ${u.disabled ? "badge-rejected" : "badge-completed"}">${u.disabled ? "⛔ الحساب غير مفعّل" : "✅ الحساب مفعّل"}</span></div>`}
       <div class="rc-act" style="margin-top:.5rem;">
         <button class="btn btn-primary btn-sm mini" id="chat-user-btn">💬 دردشة</button>
@@ -962,11 +1015,11 @@ function renderUserResult(u, box) {
     document.getElementById("target-order-count").textContent = snap.size;
   }).catch(() => {});
 
-  document.getElementById("add-points-btn").onclick = async () => {
+  const changePoints = async (sign, btn) => {
     const amount = parseInt(document.getElementById("points-amount-input").value, 10);
     const reason = document.getElementById("points-reason-input").value.trim();
     if (!amount || amount <= 0) { toast("أدخل قيمة صحيحة", "error"); return; }
-    const btn = document.getElementById("add-points-btn");
+    const verb = sign > 0 ? "إضافة" : "خصم";
     btn.disabled = true;
     try {
       const userRef = doc(db, "users", u.id);
@@ -974,26 +1027,37 @@ function renderUserResult(u, box) {
       const newBalance = await runTransaction(db, async (tx) => {
         const snap = await tx.get(userRef);
         if (!snap.exists()) throw new Error("المستخدم غير موجود");
-        const nb = (snap.data().points || 0) + amount;
+        const nb = (snap.data().points || 0) + sign * amount;
+        if (nb < 0) throw new Error(`رصيد العميل ${snap.data().points || 0} نقطة بس`);
         tx.update(userRef, { points: nb });
         tx.set(txnRef, {
           uid: u.id,
           username: u.username,
-          amount,
-          reason: reason || "إضافة نقاط من الإدارة",
-          type: "admin_add",
+          amount: sign * amount,
+          reason: reason || `${verb} نقاط من الإدارة`,
+          type: sign > 0 ? "admin_add" : "admin_deduct",
           adminUid: currentAdminUid,
           createdAt: serverTimestamp(),
         });
         return nb;
       });
       document.getElementById("target-points").textContent = newBalance;
-      toast(`تمت إضافة ${amount} نقطة بنجاح — الرصيد الجديد: ${newBalance}`, "success");
+      toast(`تم ${verb} ${amount} نقطة — الرصيد الجديد: ${newBalance}`, "success");
+      if (sign < 0) pushNote(u.id, `➖ تم خصم ${amount} نقطة من رصيدك${reason ? " — " + reason : ""}`, "info").catch(() => {});
     } catch (err) {
-      toast((err.code ? `${err.code}: ` : "") + (err.message || "تعذرت إضافة النقاط"), "error");
+      toast((err.code ? `${err.code}: ` : "") + (err.message || `تعذر ${verb} النقاط`), "error");
     } finally {
       btn.disabled = false;
     }
+  };
+
+  document.getElementById("add-points-btn").onclick = e => changePoints(1, e.currentTarget);
+  document.getElementById("sub-points-btn").onclick = e => {
+    const n = parseInt(document.getElementById("points-amount-input").value, 10);
+    const btn = e.currentTarget;
+    if (!n || n <= 0) return changePoints(-1, btn);
+    if (btn.dataset.ok === String(n)) { delete btn.dataset.ok; btn.textContent = "خصم النقاط ➖"; return changePoints(-1, btn); }
+    btn.dataset.ok = String(n); btn.textContent = `اضغط تاني لتأكيد خصم ${n}`;
   };
 
   document.getElementById("toggle-admin-btn").onclick = async () => {
